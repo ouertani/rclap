@@ -26,23 +26,23 @@ impl<S> std::fmt::Debug for Secret<S> {
     }
 }
 
-impl<S: FromStr> std::str::FromStr for Secret<S> {
+impl<S: FromStr> FromStr for Secret<S> {
     type Err = S::Err;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let value = S::from_str(s)?;
-        Ok(Secret::new(value))
+        Ok(Self::new(value))
     }
 }
 
 impl<S> From<S> for Secret<S> {
     fn from(value: S) -> Self {
-        Secret::new(value)
+        Self::new(value)
     }
 }
 impl From<&str> for Secret<String> {
     fn from(s: &str) -> Self {
-        Secret(s.to_string())
+        Self(s.to_string())
     }
 }
 impl<S: PartialEq> PartialEq for Secret<S> {

@@ -8,15 +8,17 @@ homepage = "https://github.com/ouertani/rclap"
 keywords = ["config", "args", "env", "settings", "clap"]
 license = "MIT"
 readme = "../README.md"
-repository = "https://github.com/ouertani/rclap"
 
 [lib]
 proc-macro = true
 
 [dependencies]
+clap = { version = "4.6", features = ["env", "derive"] }
 proc-macro2 = "1.0"
 quote = "1.0"
 rclap_core = { path = "../rclap_core", version = "1.3.2" }
-clap = { version = "4.6", features = ["env", "derive"] }
 syn = { version = "2.0", features = ["full"] }
+
+[lints]
+workspace = true
 

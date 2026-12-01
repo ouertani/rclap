@@ -31,7 +31,7 @@ impl Default for ConfigAttr {
 
 impl Parse for ConfigAttr {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut config = ConfigAttr::default();
+        let mut config = Self::default();
 
         if input.peek(syn::LitStr) {
             let path_lit: syn::LitStr = input.parse()?;

@@ -1,6 +1,6 @@
 use crate::PATH_BUF;
 
-pub const NATIVE_TYPES: [&str; 18] = [
+pub(crate) const NATIVE_TYPES: [&str; 18] = [
     "int", "float", "bool", "string", "path", "char", "i8", "i16", "i32", "i64", "u8", "u16",
     "u32", "u64", "usize", "isize", "f32", "f64",
 ];
@@ -24,7 +24,7 @@ fn to_type(ty: &str) -> String {
 pub(crate) fn get_field_type(
     table: &toml::map::Map<String, toml::Value>,
     has_sub: bool,
-    field_name: String,
+    field_name: &str,
 ) -> RawField {
     let field_type = table.get("type").and_then(|v| v.as_str()).map(to_type);
     let enum_type = table.get("enum").and_then(|v| v.as_str());
@@ -37,14 +37,13 @@ pub(crate) fn get_field_type(
                     is_native: true,
                     is_vec: true,
                 };
-            } else {
-                // TODO:
-                panic!("Non-native inner types in Vec are not supported yet");
-                // return format!("Vec<{}Config>", to_pascal_case(inner_type));
             }
+            // TODO:
+            panic!("Non-native inner types in Vec are not supported yet");
+            // return format!("Vec<{}Config>", to_pascal_case(inner_type));
         }
         return RawField {
-            type_name: ft.to_string(),
+            type_name: ft.clone(),
             is_native: is_native_type(&ft),
             is_vec: false,
         };
@@ -58,7 +57,7 @@ pub(crate) fn get_field_type(
     }
     if has_sub {
         RawField {
-            type_name: format!("{}Config", to_pascal_case(&field_name)),
+            type_name: format!("{}Config", to_pascal_case(field_name)),
             is_native: false,
             is_vec: false,
         }
