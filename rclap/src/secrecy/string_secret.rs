@@ -35,7 +35,7 @@ impl std::str::FromStr for StringSecret {
 }
 impl From<&str> for StringSecret {
     fn from(s: &str) -> Self {
-    Self::new(s)
+        Self::new(s)
     }
 }
 

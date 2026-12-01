@@ -272,6 +272,9 @@ fn generate_single_struct(
                 }
                 GenericSpec::EnumSpec(e) => {
                     arg_params.push(quote! { value_enum });
+                    if !e.case_sensitive {
+                        arg_params.push(quote! { ignore_case = true });
+                    }
                     if let Some(default) = &e.default {
                         if field.field_type.contains("::") {
                             let enum_name = &field.field_type;

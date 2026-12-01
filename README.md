@@ -70,6 +70,12 @@ enum Style {
 }
 ```
 
+Enum values are case-sensitive by default. Set `case_sensitive = false` to accept any casing (e.g. `--style DARK`):
+
+```toml
+style = { enum = "Style", variants = ["Light", "Dark", "System"], default = "Light", case_sensitive = false }
+```
+
 For external enums:
 
 ```toml
@@ -186,6 +192,7 @@ pub struct MyConfig {
 | **doc**   | Documentation string displayed in help messages |
 | **enum**  | For inline enums: defines enum name and is used with `variants` |
 | **variants** | Array of variant names for inline enum definitions |
+| **case_sensitive** | Enum fields only: set to `false` to match values ignoring case (default `true`) |
 | **optional** | Marks field as optional; value may be absent from config |
 | **long**  | Long flag name (same as clap); if not specified, the id value is used |
 | **short** | Short flag character (same as clap) |

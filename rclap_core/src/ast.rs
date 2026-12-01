@@ -54,6 +54,7 @@ pub struct EnumField {
     pub enum_name: String,
     pub variants: Vec<String>,
     pub default: Option<String>,
+    pub case_sensitive: bool,
 }
 #[derive(serde::Deserialize, Clone, Debug)]
 pub struct VecField {
