@@ -121,6 +121,10 @@ fn table_to_field_spec(
         .get("secret")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
+    let case_sensitive = table
+        .get("case_sensitive")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
     if field_type.is_vec {
         let default = table.get("default").cloned();
         let variant = GenericSpec::VecSpec(VecField {
@@ -157,6 +161,7 @@ fn table_to_field_spec(
                 enum_name,
                 variants: enum_values.iter().map(|s| s.to_string()).collect(),
                 default,
+                case_sensitive,
             }),
             None => GenericSpec::ExternalSpec(ExternalStruct {
                 long_arg,
@@ -400,6 +405,25 @@ empty_short = { type = "String", short = "" }
         let empty_field = config_spec.get_field("empty_short").unwrap();
         let empty_short = empty_field.as_field_spec();
         assert_eq!(empty_short.short_arg, None); // Empty string
+    }
+
+    #[test]
+    fn test_enum_case_sensitive() {
+        let toml_content = r#"
+default_case = { enum = "A", variants = ["X", "Y"] }
+sensitive = { enum = "B", variants = ["X", "Y"], case_sensitive = true }
+insensitive = { enum = "C", variants = ["X", "Y"], case_sensitive = false }
+external = { enum = "crate::D", case_sensitive = false }
+"#;
+        let config_spec = ConfigSpec::load_toml_config(toml_content, "");
+        let case_sensitive = |name: &str| match &config_spec.get_field(name).unwrap().variant {
+            GenericSpec::EnumSpec(e) => e.case_sensitive,
+            _ => panic!("Not an EnumSpec variant"),
+        };
+        assert!(case_sensitive("default_case"));
+        assert!(case_sensitive("sensitive"));
+        assert!(!case_sensitive("insensitive"));
+        assert!(!case_sensitive("external"));
     }
 
     #[test]

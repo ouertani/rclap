@@ -132,3 +132,22 @@ fn test_url_not_provided() {
         std::env::remove_var("URL");
     }
 }
+#[test]
+fn test_enum_case_sensitivity() {
+    use clap::Parser;
+    #[config(path = "enum_case.toml", export = true)]
+    struct MyConfig;
+
+    // Case-sensitive by default: exact variant name works, other casing is rejected.
+    let config = MyConfig::try_parse_from(["app", "--sensitive", "Dark"]).unwrap();
+    assert_eq!(config.sensitive, Sensitive::Dark);
+    assert!(MyConfig::try_parse_from(["app", "--sensitive", "dark"]).is_err());
+
+    // `case_sensitive = false` accepts any casing, for inline and external enums.
+    let config =
+        MyConfig::try_parse_from(["app", "--insensitive", "DARK", "--external", "B"]).unwrap();
+    assert_eq!(config.insensitive, Insensitive::Dark);
+    assert_eq!(config.external, MyEnum::B);
+    let config = MyConfig::try_parse_from(["app", "--insensitive", "dArK"]).unwrap();
+    assert_eq!(config.insensitive, Insensitive::Dark);
+}

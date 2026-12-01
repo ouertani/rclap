@@ -1,0 +1,3 @@
+sensitive = { enum = "Sensitive", variants = ["Light", "Dark"], default = "Light", long = "sensitive" }
+insensitive = { enum = "Insensitive", variants = ["Light", "Dark"], default = "Light", long = "insensitive", case_sensitive = false }
+external = { enum = "crate::MyEnum", default = "A", long = "external", case_sensitive = false }
