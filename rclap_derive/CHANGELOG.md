@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.3.3...rclap_derive-v1.4.0) - 2026-12-01
+
+### Added
+
+- support cases on enum ([#41](https://github.com/ouertani/rclap/pull/41))
+
+### Other
+
+- comprehensive lint configuration and code cleanup ([#44](https://github.com/ouertani/rclap/pull/44))
+
 ## [1.3.3](https://github.com/ouertani/rclap/compare/rclap_derive-v1.3.2...rclap_derive-v1.3.3) - 2026-10-19
 
 ### Other
