@@ -13,4 +13,50 @@ opt-level = 0
 [profile.release]
 opt-level = 3
 lto = true
+[workspace.lints.rust]
+unsafe_code = "forbid"
+non_ascii_idents = "warn"
+trivial_numeric_casts = "warn"
+unnameable_types = "warn"
+unreachable_pub = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# API design
+use_self = "warn"
+
+# Correctness / suspicious patterns
+match_wildcard_for_single_variants = "warn"
+match_bool = "warn"
+manual_assert = "warn"
+
+# Maintainability
+elidable_lifetime_names = "warn"
+needless_pass_by_value = "warn"
+redundant_clone = "warn"
+redundant_else = "warn"
+
+# Readability
+unreadable_literal = "warn"
+implicit_clone = "warn"
+
+# Performance
+inefficient_to_string = "warn"
+large_futures = "warn"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+style = "warn"
+suspicious = "warn"
+correctness = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+bare_urls = "warn"
+
 [workspace.dependencies]
