@@ -25,7 +25,7 @@ impl ConfigSpec {
             Err("Unsupported file format. Only .toml is supported.".into())
         }
     }
-    fn load_toml_config(toml_content: &str, struct_name: &str) -> ConfigSpec {
+    fn load_toml_config(toml_content: &str, struct_name: &str) -> Self {
         let generic_config_spec: GenericConfigSpec = toml::from_str(toml_content)
             .unwrap_or_else(|e| panic!("Failed to parse TOML config: {}", e));
         generic_config_spec
@@ -41,8 +41,8 @@ pub struct GenericConfigSpec {
     struct_name: Option<String>,
 }
 impl GenericConfigSpec {
-    pub fn with_struct_name(self, struct_name: String) -> GenericConfigSpec {
-        GenericConfigSpec {
+    pub fn with_struct_name(self, struct_name: String) -> Self {
+        Self {
             fields: self.fields,
             struct_name: Some(struct_name),
         }
@@ -55,8 +55,7 @@ impl From<GenericConfigSpec> for ConfigSpec {
         for (field_name, value) in generic.fields {
             match value {
                 toml::Value::Table(table) => {
-                    let field_spec =
-                        table_to_field_spec(field_name.clone(), &table, None, &struct_name);
+                    let field_spec = table_to_field_spec(field_name, &table, None, &struct_name);
 
                     fields.push(field_spec);
                 }
@@ -66,7 +65,7 @@ impl From<GenericConfigSpec> for ConfigSpec {
             }
         }
 
-        ConfigSpec { fields }
+        Self { fields }
     }
 }
 fn table_to_field_spec(
@@ -95,8 +94,8 @@ fn table_to_field_spec(
         .and_then(|s| s.chars().next());
     let name = &toml_tag_name;
     let id = match parent_id {
-        None => format!("{struct_name}.{name}").to_string(),
-        Some(pname) => format!("{pname}.{name}").to_string(),
+        None => format!("{struct_name}.{name}"),
+        Some(pname) => format!("{pname}.{name}"),
     };
     let reserved_keys = [
         "type", "default", "doc", "env", "optional", "long", "short", "secret",
@@ -112,7 +111,7 @@ fn table_to_field_spec(
             subtype_fields.push(sub_field);
         }
     }
-    let field_type = get_field_type(table, !subtype_fields.is_empty(), name.clone());
+    let field_type = get_field_type(table, !subtype_fields.is_empty(), name);
     let optional = table
         .get("optional")
         .and_then(|v| v.as_bool())
@@ -479,22 +478,19 @@ host = { type = "String", default = "localhost" }
             toml::Value::String("CustomType".to_string()),
         );
         assert_eq!(
-            get_field_type(&table, false, "test".to_string()).type_name,
+            get_field_type(&table, false, "test").type_name,
             "CustomType"
         );
 
         // Test auto-generated type with subfields
         table.clear();
         assert_eq!(
-            get_field_type(&table, true, "redis_config".to_string()).type_name,
+            get_field_type(&table, true, "redis_config").type_name,
             "Redis_configConfig"
         );
 
         // Test default string type
-        assert_eq!(
-            get_field_type(&table, false, "simple".to_string()).type_name,
-            "String"
-        );
+        assert_eq!(get_field_type(&table, false, "simple").type_name, "String");
     }
 
     #[test]
@@ -519,7 +515,7 @@ host = { type = "String", default = "localhost" }
         for (input, expected) in cases {
             let mut table = Map::new();
             table.insert("type".to_string(), toml::Value::String(input.to_string()));
-            let field = get_field_type(&table, false, "test".to_string());
+            let field = get_field_type(&table, false, "test");
             assert_eq!(field.type_name, expected, "input: {input}");
             assert!(field.is_native, "input: {input}");
         }
@@ -534,7 +530,7 @@ host = { type = "String", default = "localhost" }
         for (input, expected) in vec_cases {
             let mut table = Map::new();
             table.insert("type".to_string(), toml::Value::String(input.to_string()));
-            let field = get_field_type(&table, false, "test".to_string());
+            let field = get_field_type(&table, false, "test");
             assert_eq!(field.type_name, expected, "input: {input}");
             assert!(field.is_vec, "input: {input}");
         }

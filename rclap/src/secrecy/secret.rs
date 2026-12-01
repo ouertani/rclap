@@ -28,17 +28,17 @@ impl<S: CloneableSecret> std::fmt::Debug for Secret<S> {
     }
 }
 
-impl<S: CloneableSecret + FromStr> std::str::FromStr for Secret<S> {
+impl<S: CloneableSecret + FromStr> FromStr for Secret<S> {
     type Err = S::Err;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let value = S::from_str(s)?;
-        Ok(Secret::new(value))
+        Ok(Self::new(value))
     }
 }
 impl<S: CloneableSecret> From<S> for Secret<S> {
     fn from(value: S) -> Self {
-        Secret::new(value)
+        Self::new(value)
     }
 }
 

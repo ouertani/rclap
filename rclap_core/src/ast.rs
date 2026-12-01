@@ -87,7 +87,7 @@ impl Spec {
             GenericSpec::EnumSpec(_) => false,
             GenericSpec::VecSpec(_) => false,
         };
-        Spec {
+        Self {
             toml_tag_name,
             id,
             field_type,

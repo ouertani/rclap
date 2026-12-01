@@ -1,18 +1,7 @@
-[workspace.package]
-description = "rclap is a Rust utility designed to simplify the use of the clap crate. It reduces boilerplate code by generating clap structures from a TOML configuration file, allowing you to define your command-line interface's requirements externally"
-authors = ["Slim Ouertani"]
-
 [workspace]
 members = ["example", "rclap", "rclap_core", "rclap_derive"]
 
 resolver = "3"
-
-[profile.dev]
-opt-level = 0
-
-[profile.release]
-opt-level = 3
-lto = true
 [workspace.lints.rust]
 unsafe_code = "forbid"
 non_ascii_idents = "warn"
@@ -60,3 +49,10 @@ broken_intra_doc_links = "deny"
 bare_urls = "warn"
 
 [workspace.dependencies]
+
+[profile.dev]
+opt-level = 0
+
+[profile.release]
+opt-level = 3
+lto = true

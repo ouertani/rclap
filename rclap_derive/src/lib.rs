@@ -17,22 +17,19 @@ pub fn config(
     let config_spec: ConfigSpec = ConfigSpec::from_file(&config_attr.full_path(), &struct_def)
         .unwrap_or_else(|e| panic!("Failed to parse Toml config: {}", e));
 
-    generate_struct(config_spec, struct_name, &config_attr).into()
+    generate_struct(&config_spec, struct_name, &config_attr).into()
 }
 
 fn generate_struct(
-    config_spec: ConfigSpec,
+    config_spec: &ConfigSpec,
     struct_name: &proc_macro2::Ident,
     config_attr: &ConfigAttr,
-) -> proc_macro2::TokenStream {
+) -> TokenStream {
     let mut all_structs = Vec::new();
     let mut all_iter_map_impls = Vec::new();
 
-    let main_struct = generate_single_struct(
-        struct_name,
-        &config_spec.fields,
-        config_attr.extra_derives.clone(),
-    );
+    let main_struct =
+        generate_single_struct(struct_name, &config_spec.fields, &config_attr.extra_derives);
     all_structs.push(main_struct);
 
     let main_iter_map = generate_iter_map_impl(struct_name, &config_spec.fields);
@@ -41,11 +38,11 @@ fn generate_struct(
     collect_subtypes(
         &config_spec.fields,
         &mut all_structs,
-        config_attr.extra_derives.clone(),
+        &config_attr.extra_derives,
         &mut all_iter_map_impls,
     );
     let private_mod_name = syn::Ident::new(
-        &struct_name.to_string().to_lowercase().to_string(),
+        &struct_name.to_string().to_lowercase(),
         proc_macro2::Span::call_site(),
     );
     let export = if config_attr.export {
@@ -90,7 +87,7 @@ fn generate_struct(
 fn generate_single_struct(
     struct_ident: &proc_macro2::Ident,
     fields: &[Spec],
-    extra_derives: Vec<syn::Path>,
+    extra_derives: &[syn::Path],
 ) -> TokenStream {
     let field_definitions: Vec<TokenStream> = fields
         .iter()
@@ -154,12 +151,12 @@ fn generate_single_struct(
                                 _ => (i64::MIN, i64::MAX),
                             };
                             for v in &defaults {
-                                if *v < min || *v > max {
-                                    panic!(
-                                        "Default value {} out of range for {}",
-                                        v, field.field_type
-                                    );
-                                }
+                                assert!(
+                                    !(*v < min || *v > max),
+                                    "Default value {} out of range for {}",
+                                    v,
+                                    field.field_type
+                                );
                             }
                             let default_tokens = defaults.iter().map(|s| {
                                 let lit = Literal::i64_unsuffixed(*s);
@@ -208,12 +205,12 @@ fn generate_single_struct(
                                 _ => i64::MAX,
                             };
                             for v in &defaults {
-                                if *v < 0 || *v > max {
-                                    panic!(
-                                        "Default value {} out of range for {}",
-                                        v, field.field_type
-                                    );
-                                }
+                                assert!(
+                                    !(*v < 0 || *v > max),
+                                    "Default value {} out of range for {}",
+                                    v,
+                                    field.field_type
+                                );
                             }
                             let default_tokens = defaults.iter().map(|s| {
                                 let lit = Literal::i64_unsuffixed(*s);
@@ -278,9 +275,9 @@ fn generate_single_struct(
                     if let Some(default) = &e.default {
                         if field.field_type.contains("::") {
                             let enum_name = &field.field_type;
-                            let field_type_ident: proc_macro2::TokenStream =
+                            let field_type_ident: TokenStream =
                                 enum_name.parse().expect("Invalid enum path");
-                            let default_variant: proc_macro2::TokenStream =
+                            let default_variant: TokenStream =
                                 default.parse().expect("Invalid enum path");
 
                             arg_params.push(
@@ -361,7 +358,7 @@ fn generate_single_struct(
 fn collect_subtypes(
     fields: &[Spec],
     items: &mut Vec<TokenStream>,
-    extra_derives: Vec<syn::Path>,
+    extra_derives: &[syn::Path],
     iter_map_impls: &mut Vec<TokenStream>,
 ) {
     for field in fields {
@@ -370,18 +367,18 @@ fn collect_subtypes(
                 let struct_name = &field.field_type;
                 let struct_ident = syn::Ident::new(struct_name, proc_macro2::Span::call_site());
                 let subtype_struct =
-                    generate_single_struct(&struct_ident, subtype_spec, extra_derives.clone());
+                    generate_single_struct(&struct_ident, subtype_spec, extra_derives);
                 items.push(subtype_struct);
                 let iter_map = generate_iter_map_impl(&struct_ident, subtype_spec);
                 iter_map_impls.push(iter_map);
-                collect_subtypes(subtype_spec, items, extra_derives.clone(), iter_map_impls);
+                collect_subtypes(subtype_spec, items, extra_derives, iter_map_impls);
             }
             GenericSpec::EnumSpec(enum_spec) if enum_spec.variants.is_empty() => {}
             GenericSpec::EnumSpec(enum_spec) => {
                 let enum_name = &field.field_type;
 
                 let enum_ident = syn::Ident::new(enum_name, proc_macro2::Span::call_site());
-                let enum_item = generate_enum(&enum_ident, enum_spec, extra_derives.clone());
+                let enum_item = generate_enum(&enum_ident, enum_spec, extra_derives);
                 items.push(enum_item);
             }
             _ => {}
@@ -391,7 +388,7 @@ fn collect_subtypes(
 fn generate_enum(
     enum_ident: &proc_macro2::Ident,
     enum_spec: &EnumField,
-    extra_derives: Vec<syn::Path>,
+    extra_derives: &[syn::Path],
 ) -> TokenStream {
     let variants: Vec<TokenStream> = enum_spec
         .variants
@@ -528,7 +525,7 @@ fn generate_iter_map_impl(struct_ident: &proc_macro2::Ident, fields: &[Spec]) ->
                 }
 
                 // All other scalar / enum fields
-                _ => {
+                GenericSpec::FieldSpec(_) => {
                     quote! {
                         map.insert(#key.to_string(), self.#field_name.to_string());
                     }
