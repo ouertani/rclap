@@ -272,29 +272,24 @@ fn generate_single_struct(
                     if !e.case_sensitive {
                         arg_params.push(quote! { ignore_case = true });
                     }
+                    let enum_ty: TokenStream = e.enum_name.parse().expect("Invalid enum path");
+                    let variant_expr = |v: &str| {
+                        let variant = syn::Ident::new(v.trim(), proc_macro2::Span::call_site());
+                        quote! { #enum_ty::#variant }
+                    };
                     if let Some(default) = &e.default {
-                        if field.field_type.contains("::") {
-                            let enum_name = &field.field_type;
-                            let field_type_ident: TokenStream =
-                                enum_name.parse().expect("Invalid enum path");
-                            let default_variant: TokenStream =
-                                default.parse().expect("Invalid enum path");
-
-                            arg_params.push(
-                                quote! { default_value_t = #field_type_ident::#default_variant },
-                            );
-                        } else {
-                            let field_type_ident: proc_macro2::Ident =
-                                syn::parse_str(&field.field_type).expect("Invalid field type");
-                            let default_variant =
-                                syn::Ident::new(default, proc_macro2::Span::call_site());
-                            arg_params.push(
-                                quote! { default_value_t = #field_type_ident::#default_variant },
-                            );
-                        }
+                        let default_value = variant_expr(default);
+                        arg_params.push(quote! { default_value_t = #default_value });
+                    }
+                    if let Some(defaults) = &e.vec_default {
+                        let default_values = defaults.iter().map(|d| variant_expr(d));
+                        arg_params.push(quote! { default_values_t = vec![#(#default_values),*] });
                     }
                     if let Some(env) = &e.env {
                         arg_params.push(quote! { env = #env });
+                    }
+                    if e.is_vec {
+                        arg_params.push(quote! { value_delimiter = ',' });
                     }
                     if let Some(l) = &e.long_arg {
                         arg_params.push(quote! { long = #l });
@@ -346,6 +341,7 @@ fn generate_single_struct(
             #[derive(#(#extra_derives),*)]
         }
     };
+
     quote! {
         #derives
         #extra_derives
@@ -375,9 +371,8 @@ fn collect_subtypes(
             }
             GenericSpec::EnumSpec(enum_spec) if enum_spec.variants.is_empty() => {}
             GenericSpec::EnumSpec(enum_spec) => {
-                let enum_name = &field.field_type;
-
-                let enum_ident = syn::Ident::new(enum_name, proc_macro2::Span::call_site());
+                let enum_ident =
+                    syn::Ident::new(&enum_spec.enum_name, proc_macro2::Span::call_site());
                 let enum_item = generate_enum(&enum_ident, enum_spec, extra_derives);
                 items.push(enum_item);
             }
@@ -468,6 +463,27 @@ fn generate_iter_map_impl(struct_ident: &proc_macro2::Ident, fields: &[Spec]) ->
                             self.#field_name
                                 .iter()
                                 .map(|v| v.to_string())
+                                .collect::<Vec<_>>()
+                                .join(","),
+                        );
+                    }
+                }
+                GenericSpec::EnumSpec(e) if e.is_vec => {
+                    let values = if e.optional {
+                        quote! { self.#field_name.iter().flatten() }
+                    } else {
+                        quote! { self.#field_name.iter() }
+                    };
+                    quote! {
+                        map.insert(
+                            #key.to_string(),
+                            #values
+                                .map(|e| {
+                                    clap::ValueEnum::to_possible_value(e)
+                                        .expect("no skipped variants")
+                                        .get_name()
+                                        .to_string()
+                                })
                                 .collect::<Vec<_>>()
                                 .join(","),
                         );

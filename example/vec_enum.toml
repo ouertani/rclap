@@ -1,0 +1,4 @@
+colors = { enum = "[Color]", variants = ["Red", "Green", "Blue"], default = ["Red", "Green"], doc = "Selected colors", env = "COLORS", long = "colors" }
+insensitive = { enum = "[Shade]", variants = ["Light", "Dark"], default = "Light", long = "shade", case_sensitive = false }
+external = { enum = "[crate::MyEnum]", default = ["A", "C"], long = "external" }
+maybe = { enum = "[Level]", variants = ["Low", "High"], optional = true, long = "maybe" }

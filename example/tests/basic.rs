@@ -151,3 +151,53 @@ fn test_enum_case_sensitivity() {
     let config = MyConfig::try_parse_from(["app", "--insensitive", "dArK"]).unwrap();
     assert_eq!(config.insensitive, Insensitive::Dark);
 }
+#[test]
+#[serial]
+fn test_vec_enum() {
+    use clap::Parser;
+    #[config(path = "vec_enum.toml", export = true)]
+    struct MyConfig;
+
+    // Defaults: array, single string, external enum, optional absent.
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.colors, vec![Color::Red, Color::Green]);
+    assert_eq!(config.insensitive, vec![Shade::Light]);
+    assert_eq!(config.external, vec![MyEnum::A, MyEnum::C]);
+    assert_eq!(config.maybe, None);
+    let map = config.iter_map();
+    assert_eq!(map["colors"], "Red,Green");
+    assert_eq!(map["external"], "a,c"); // external enum uses clap's default naming
+    assert_eq!(map["maybe"], "");
+
+    // Repeated flags and comma-delimited values; case-insensitivity applies per item.
+    let config = MyConfig::try_parse_from([
+        "app",
+        "--colors",
+        "Blue",
+        "--colors",
+        "Red",
+        "--shade",
+        "dark,LIGHT",
+        "--maybe",
+        "High",
+    ])
+    .unwrap();
+    assert_eq!(config.colors, vec![Color::Blue, Color::Red]);
+    assert_eq!(config.insensitive, vec![Shade::Dark, Shade::Light]);
+    assert_eq!(config.maybe, Some(vec![Level::High]));
+    assert_eq!(config.iter_map()["maybe"], "High");
+
+    // Invalid / wrong-case variants are rejected for case-sensitive enums.
+    assert!(MyConfig::try_parse_from(["app", "--colors", "Purple"]).is_err());
+    assert!(MyConfig::try_parse_from(["app", "--colors", "red"]).is_err());
+
+    // Env var is comma-delimited.
+    unsafe {
+        std::env::set_var("COLORS", "Green,Blue");
+    }
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.colors, vec![Color::Green, Color::Blue]);
+    unsafe {
+        std::env::remove_var("COLORS");
+    }
+}

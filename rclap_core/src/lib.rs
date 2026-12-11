@@ -3,7 +3,10 @@ pub use ast::{EnumField, ExternalStruct, Field, GenericSpec, Spec, SubField};
 mod utils;
 use std::{collections::HashMap, path::PathBuf};
 
-use crate::{ast::VecField, utils::get_field_type};
+use crate::{
+    ast::VecField,
+    utils::{get_field_type, parse_vec_enum},
+};
 
 use serde::Deserialize;
 
@@ -152,16 +155,42 @@ fn table_to_field_spec(
         GenericSpec::SubtypeSpec(SubField(subtype_fields.clone()))
     } else {
         match enum_name {
-            Some(enum_name) => GenericSpec::EnumSpec(EnumField {
-                env,
-                long_arg,
-                short_arg,
-                optional,
-                enum_name,
-                variants: enum_values.iter().map(|s| s.to_string()).collect(),
-                default,
-                case_sensitive,
-            }),
+            Some(enum_name) => {
+                let (enum_name, is_vec) = match parse_vec_enum(&enum_name) {
+                    Some(inner) => (inner.to_string(), true),
+                    None => (enum_name, false),
+                };
+                // Vec enums accept an array default, or a single string as a one-element list.
+                let (default, vec_default) = if is_vec {
+                    let vec_default = table.get("default").and_then(|v| v.as_array()).map(|arr| {
+                        arr.iter()
+                            .map(|v| {
+                                v.as_str()
+                                    .unwrap_or_else(|| {
+                                        panic!("Enum vec default for '{name}' must be strings")
+                                    })
+                                    .to_string()
+                            })
+                            .collect::<Vec<_>>()
+                    });
+
+                    (None, vec_default.or_else(|| default.map(|d| vec![d])))
+                } else {
+                    (default, None)
+                };
+                GenericSpec::EnumSpec(EnumField {
+                    env,
+                    long_arg,
+                    short_arg,
+                    optional,
+                    enum_name,
+                    variants: enum_values.iter().map(|s| s.to_string()).collect(),
+                    default,
+                    case_sensitive,
+                    is_vec,
+                    vec_default,
+                })
+            }
             None => GenericSpec::ExternalSpec(ExternalStruct {
                 long_arg,
                 short_arg,
@@ -423,6 +452,45 @@ external = { enum = "crate::D", case_sensitive = false }
         assert!(case_sensitive("sensitive"));
         assert!(!case_sensitive("insensitive"));
         assert!(!case_sensitive("external"));
+    }
+
+    #[test]
+    fn test_vec_enum() {
+        let toml_content = r#"
+colors = { enum = "[Color]", variants = ["Red", "Green"], default = ["Red", "Green"] }
+single = { enum = "[Color]", default = "Red" }
+external = { enum = "[ crate::D ]" }
+scalar = { enum = "Color", variants = ["Red"], default = "Red" }
+"#;
+        let config_spec = ConfigSpec::load_toml_config(toml_content, "");
+        let enum_of = |name: &str| match &config_spec.get_field(name).unwrap().variant {
+            GenericSpec::EnumSpec(e) => e.clone(),
+            _ => panic!("Not an EnumSpec variant"),
+        };
+
+        let colors = config_spec.get_field("colors").unwrap();
+        assert_eq!(colors.field_type, "Vec<Color>");
+        let e = enum_of("colors");
+        assert!(e.is_vec);
+        assert_eq!(e.enum_name, "Color");
+        assert_eq!(e.variants, vec!["Red", "Green"]);
+        assert_eq!(e.default, None);
+        assert_eq!(
+            e.vec_default,
+            Some(vec!["Red".to_string(), "Green".to_string()])
+        );
+
+        assert_eq!(enum_of("single").vec_default, Some(vec!["Red".to_string()]));
+
+        let external = config_spec.get_field("external").unwrap();
+        assert_eq!(external.field_type, "Vec<crate::D>");
+        assert_eq!(enum_of("external").enum_name, "crate::D");
+        assert_eq!(enum_of("external").vec_default, None);
+
+        let scalar = enum_of("scalar");
+        assert!(!scalar.is_vec);
+        assert_eq!(scalar.default, Some("Red".to_string()));
+        assert_eq!(scalar.vec_default, None);
     }
 
     #[test]
