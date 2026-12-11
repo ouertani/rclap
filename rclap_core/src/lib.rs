@@ -5,7 +5,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use crate::{
     ast::VecField,
-    utils::{get_field_type, parse_vec_enum},
+    utils::{FIELD_KEYS, get_field_type, parse_vec_enum, suggest_field_key},
 };
 
 use serde::Deserialize;
@@ -62,9 +62,11 @@ impl From<GenericConfigSpec> for ConfigSpec {
 
                     fields.push(field_spec);
                 }
-                _ => {
-                    eprintln!("Warning: Skipping non-table field '{}'", field_name);
-                }
+                other => panic!(
+                    "Invalid field `{field_name}`: expected a table such as \
+                     `{field_name} = {{ type = \"...\", default = \"...\" }}`, found {} `{other}`",
+                    other.type_str()
+                ),
             }
         }
 
@@ -77,58 +79,57 @@ fn table_to_field_spec(
     parent_id: Option<String>,
     struct_name: &str,
 ) -> Spec {
-    let doc = table.get("doc").and_then(|v| v.as_str()).map(String::from);
-    let enum_name = table.get("enum").and_then(|v| v.as_str()).map(String::from);
-    let enum_values = table
-        .get("variants")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|val| val.as_str())
-                .collect::<Vec<&str>>()
-        })
-        .unwrap_or_default();
-    let env = table.get("env").and_then(|v| v.as_str()).map(String::from);
-    let long_arg = table.get("long").and_then(|v| v.as_str()).map(String::from);
-    let short_arg = table
-        .get("short")
-        .and_then(|v| v.as_str())
-        .filter(|s| s.chars().count() == 1)
-        .and_then(|s| s.chars().next());
     let name = &toml_tag_name;
     let id = match parent_id {
         None => format!("{struct_name}.{name}"),
         Some(pname) => format!("{pname}.{name}"),
     };
-    let reserved_keys = [
-        "type", "default", "doc", "env", "optional", "long", "short", "secret",
-    ];
-
+    let doc = get_str(table, "doc", &id);
+    let enum_name = get_str(table, "enum", &id);
+    // Validated here so `get_field_type` can rely on `type` being a string.
+    get_str(table, "type", &id);
+    let enum_values = get_str_array(table, "variants", &id).unwrap_or_default();
+    let env = get_str(table, "env", &id);
+    let long_arg = get_str(table, "long", &id);
+    let short_arg = get_str(table, "short", &id).map(|s| {
+        let mut chars = s.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) => c,
+            _ => panic!(
+                "Invalid `short` in field `{id}`: expected a single character, found `\"{s}\"`"
+            ),
+        }
+    });
     let mut subtype_fields = Vec::new();
     for (sub_name, sub_value) in table {
-        if !reserved_keys.contains(&sub_name.as_str())
-            && let toml::Value::Table(sub_table) = sub_value
-        {
-            let sub_field =
-                table_to_field_spec(sub_name.clone(), sub_table, Some(id.clone()), struct_name);
-            subtype_fields.push(sub_field);
+        if FIELD_KEYS.contains(&sub_name.as_str()) {
+            continue;
         }
+        let toml::Value::Table(sub_table) = sub_value else {
+            let hint = suggest_field_key(sub_name)
+                .map(|known| format!(" Did you mean `{known}`?"))
+                .unwrap_or_default();
+            panic!(
+                "Unknown key `{sub_name}` in field `{id}`.{hint} Valid keys: {}",
+                FIELD_KEYS.join(", ")
+            );
+        };
+        let sub_field =
+            table_to_field_spec(sub_name.clone(), sub_table, Some(id.clone()), struct_name);
+        subtype_fields.push(sub_field);
     }
     let field_type = get_field_type(table, !subtype_fields.is_empty(), name);
-    let optional = table
-        .get("optional")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-    let is_secret = table
-        .get("secret")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-    let case_sensitive = table
-        .get("case_sensitive")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(true);
+    let optional = get_bool(table, "optional", &id).unwrap_or(false);
+    let is_secret = get_bool(table, "secret", &id).unwrap_or(false);
+    let case_sensitive = get_bool(table, "case_sensitive", &id).unwrap_or(true);
     if field_type.is_vec {
         let default = table.get("default").cloned();
+        if let Some(other) = default.as_ref().filter(|v| !v.is_array()) {
+            panic!(
+                "Invalid `default` in field `{id}`: expected an array (e.g. `default = [...]`), found {} `{other}`",
+                other.type_str()
+            );
+        }
         let variant = GenericSpec::VecSpec(VecField {
             default,
             env,
@@ -138,10 +139,15 @@ fn table_to_field_spec(
         });
         return Spec::new(toml_tag_name, id, field_type.type_name, doc, variant);
     }
-    let default = table
-        .get("default")
-        .and_then(|v| v.as_str())
-        .map(String::from);
+    let is_vec_enum = enum_name
+        .as_deref()
+        .is_some_and(|e| parse_vec_enum(e).is_some());
+    // Vec enums accept an array default (handled below); everything else takes a string.
+    let default = if is_vec_enum && table.get("default").is_some_and(toml::Value::is_array) {
+        None
+    } else {
+        get_str(table, "default", &id)
+    };
     let variant = if subtype_fields.is_empty() && field_type.is_native {
         GenericSpec::FieldSpec(Field {
             default,
@@ -162,17 +168,12 @@ fn table_to_field_spec(
                 };
                 // Vec enums accept an array default, or a single string as a one-element list.
                 let (default, vec_default) = if is_vec {
-                    let vec_default = table.get("default").and_then(|v| v.as_array()).map(|arr| {
-                        arr.iter()
-                            .map(|v| {
-                                v.as_str()
-                                    .unwrap_or_else(|| {
-                                        panic!("Enum vec default for '{name}' must be strings")
-                                    })
-                                    .to_string()
-                            })
-                            .collect::<Vec<_>>()
-                    });
+                    // A string default was already read into `default` above.
+                    let vec_default = table
+                        .get("default")
+                        .is_some_and(toml::Value::is_array)
+                        .then(|| get_str_array(table, "default", &id))
+                        .flatten();
 
                     (None, vec_default.or_else(|| default.map(|d| vec![d])))
                 } else {
@@ -184,7 +185,7 @@ fn table_to_field_spec(
                     short_arg,
                     optional,
                     enum_name,
-                    variants: enum_values.iter().map(|s| s.to_string()).collect(),
+                    variants: enum_values,
                     default,
                     case_sensitive,
                     is_vec,
@@ -199,6 +200,49 @@ fn table_to_field_spec(
     };
 
     Spec::new(toml_tag_name, id, field_type.type_name, doc, variant)
+}
+
+/// Reads an optional string key, failing if it is present with another TOML type.
+fn get_str(table: &toml::value::Table, key: &str, id: &str) -> Option<String> {
+    table.get(key).map(|v| match v {
+        toml::Value::String(s) => s.clone(),
+        other => panic!(
+            "Invalid `{key}` in field `{id}`: expected a string (e.g. `{key} = \"{other}\"`), found {} `{other}`",
+            other.type_str()
+        ),
+    })
+}
+
+/// Reads an optional boolean key, failing if it is present with another TOML type.
+fn get_bool(table: &toml::value::Table, key: &str, id: &str) -> Option<bool> {
+    table.get(key).map(|v| match v {
+        toml::Value::Boolean(b) => *b,
+        other => panic!(
+            "Invalid `{key}` in field `{id}`: expected `true` or `false`, found {} `{other}`",
+            other.type_str()
+        ),
+    })
+}
+
+/// Reads an optional array-of-strings key, failing on any other shape.
+fn get_str_array(table: &toml::value::Table, key: &str, id: &str) -> Option<Vec<String>> {
+    let invalid = |other: &toml::Value| -> ! {
+        panic!(
+            "Invalid `{key}` in field `{id}`: expected an array of strings (e.g. `{key} = [\"A\", \"B\"]`), found {} `{other}`",
+            other.type_str()
+        )
+    };
+    table.get(key).map(|v| match v {
+        toml::Value::Array(items) => items
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(String::from)
+                    .unwrap_or_else(|| invalid(item))
+            })
+            .collect(),
+        other => invalid(other),
+    })
 }
 
 #[cfg(test)]
@@ -411,28 +455,73 @@ mod tests {
         let toml_content = r#"
 port = { type = "int", short = "p" }
 host = { type = "String", short = "h" }
-invalid_short = { type = "String", short = "invalid" }
-empty_short = { type = "String", short = "" }
 "#;
         let config_spec = ConfigSpec::load_toml_config(toml_content, "");
 
-        assert_eq!(config_spec.fields.len(), 4);
-
-        let port_field = config_spec.get_field("port").unwrap();
-        let port = port_field.as_field_spec();
+        assert_eq!(config_spec.fields.len(), 2);
+        let port = config_spec.get_field("port").unwrap().as_field_spec();
         assert_eq!(port.short_arg, Some('p'));
-
-        let host_field = config_spec.get_field("host").unwrap();
-        let host = host_field.as_field_spec();
+        let host = config_spec.get_field("host").unwrap().as_field_spec();
         assert_eq!(host.short_arg, Some('h'));
+    }
 
-        let invalid_field = config_spec.get_field("invalid_short").unwrap();
-        let invalid_short = invalid_field.as_field_spec();
-        assert_eq!(invalid_short.short_arg, None); // Invalid multi-char
+    #[test]
+    #[should_panic(expected = "Invalid `short` in field `.port`: expected a single character")]
+    fn test_short_arg_multi_char() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", short = "port" }"#, "");
+    }
 
-        let empty_field = config_spec.get_field("empty_short").unwrap();
-        let empty_short = empty_field.as_field_spec();
-        assert_eq!(empty_short.short_arg, None); // Empty string
+    #[test]
+    #[should_panic(expected = "Invalid `short` in field `.port`: expected a single character")]
+    fn test_short_arg_empty() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", short = "" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid field `port`: expected a table")]
+    fn test_top_level_non_table() {
+        ConfigSpec::load_toml_config("port = 8080", "");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid `default` in field `.port`: expected a string (e.g. `default = \"8080\"`), found integer `8080`"
+    )]
+    fn test_default_not_a_string() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", default = 8080 }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `optional` in field `.port`: expected `true` or `false`")]
+    fn test_bool_key_wrong_type() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", optional = "true" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `type` in field `.port`: expected a string")]
+    fn test_type_wrong_type() {
+        ConfigSpec::load_toml_config(r#"port = { type = 1 }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `variants` in field `.mode`: expected an array of strings")]
+    fn test_variants_not_strings() {
+        ConfigSpec::load_toml_config(r#"mode = { enum = "Mode", variants = ["A", 1] }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `default` in field `.ids`: expected an array")]
+    fn test_vec_default_not_array() {
+        ConfigSpec::load_toml_config(r#"ids = { type = "[int]", default = "1" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `default` in field `.colors`: expected an array of strings")]
+    fn test_vec_enum_default_not_strings() {
+        ConfigSpec::load_toml_config(
+            r#"colors = { enum = "[Color]", variants = ["Red"], default = [1] }"#,
+            "",
+        );
     }
 
     #[test]
@@ -602,6 +691,48 @@ host = { type = "String", default = "localhost" }
             assert_eq!(field.type_name, expected, "input: {input}");
             assert!(field.is_vec, "input: {input}");
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "Unknown key `defualt` in field `.port`. Did you mean `default`?")]
+    fn test_unknown_key_with_suggestion() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", defualt = "8080" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Unknown key `color` in field `.port`. Valid keys: type, default")]
+    fn test_unknown_key_without_suggestion() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", color = "red" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Unknown key `evn` in field `.database.url`. Did you mean `env`?")]
+    fn test_unknown_key_in_section() {
+        let toml_content = r#"
+[database]
+url = { default = "localhost", evn = "DB_URL" }
+"#;
+        ConfigSpec::load_toml_config(toml_content, "");
+    }
+
+    #[test]
+    fn test_all_known_keys_accepted() {
+        let toml_content = r#"
+port = { type = "int", default = "8080", doc = "d", env = "PORT", optional = true, long = "p", short = "p", secret = true }
+mode = { enum = "Mode", variants = ["A", "B"], default = "A", case_sensitive = false }
+"#;
+        let config_spec = ConfigSpec::load_toml_config(toml_content, "");
+        assert_eq!(config_spec.fields.len(), 2);
+    }
+
+    #[test]
+    fn test_suggest_field_key() {
+        use crate::utils::suggest_field_key;
+        assert_eq!(suggest_field_key("defualt"), Some("default"));
+        assert_eq!(suggest_field_key("tpye"), Some("type"));
+        assert_eq!(suggest_field_key("optinal"), Some("optional"));
+        assert_eq!(suggest_field_key("variant"), Some("variants"));
+        assert_eq!(suggest_field_key("unrelated"), None);
     }
 
     #[test]

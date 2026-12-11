@@ -254,7 +254,13 @@ pub struct MyConfig {
 | **case_sensitive** | Enum fields only: set to `false` to match values ignoring case (default `true`) |
 | **optional** | Marks field as optional; value may be absent from config |
 | **long**  | Long flag name (same as clap); if not specified, the id value is used |
-| **short** | Short flag character (same as clap) |
+| **short** | Short flag character (same as clap); must be exactly one character |
+
+The configuration is checked at compile time. A misspelled or unknown key, a value of the wrong type (e.g. `default = 8080` instead of `default = "8080"`, or `optional = "true"` instead of `optional = true`), a multi-character `short`, or a top-level entry that is not a field table fails the build with a message naming the field:
+
+```text
+Unknown key `defualt` in field `myconfig.port`. Did you mean `default`? Valid keys: type, default, doc, env, optional, long, short, secret, enum, variants, case_sensitive
+```
 
 ---
 
