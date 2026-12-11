@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0](https://github.com/ouertani/rclap/compare/rclap_core-v3.0.0...rclap_core-v3.1.0) - 2026-12-11
+
+### Added
+
+- compile-time checks for invalid config keys and value types ([#50](https://github.com/ouertani/rclap/pull/50))
+
 ## [3.0.0](https://github.com/ouertani/rclap/compare/rclap_core-v2.0.0...rclap_core-v3.0.0) - 2026-12-11
 
 ### Added
