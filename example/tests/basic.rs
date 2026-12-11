@@ -9,6 +9,13 @@ enum MyEnum {
     B,
     C,
 }
+// Variants are Rust keywords, so referencing them in a default requires raw identifiers.
+#[expect(non_camel_case_types)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Keyword {
+    r#type,
+    r#match,
+}
 #[config(path="second_config.toml" ,derives=[serde::Serialize, serde::Deserialize])]
 struct MySecondConfig;
 #[test]
@@ -200,4 +207,14 @@ fn test_vec_enum() {
     unsafe {
         std::env::remove_var("COLORS");
     }
+}
+#[test]
+fn test_external_enum_raw_ident_default() {
+    use clap::Parser;
+    #[config(path = "raw_enum.toml", export = true)]
+    struct MyConfig;
+
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.single, Keyword::r#type);
+    assert_eq!(config.many, vec![Keyword::r#match, Keyword::r#type]);
 }

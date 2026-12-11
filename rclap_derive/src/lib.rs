@@ -274,7 +274,10 @@ fn generate_single_struct(
                     }
                     let enum_ty: TokenStream = e.enum_name.parse().expect("Invalid enum path");
                     let variant_expr = |v: &str| {
-                        let variant = syn::Ident::new(v.trim(), proc_macro2::Span::call_site());
+                        // `parse_str` (unlike `Ident::new`) accepts raw identifiers such as `r#type`.
+                        let variant: syn::Ident = syn::parse_str(v.trim()).unwrap_or_else(|_| {
+                            panic!("Invalid enum variant `{v}` in default of `{}`", field.name)
+                        });
                         quote! { #enum_ty::#variant }
                     };
                     if let Some(default) = &e.default {
