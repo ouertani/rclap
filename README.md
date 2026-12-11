@@ -82,6 +82,24 @@ For external enums:
 log_level = { enum = "crate::LogLevel", default = "INFO", env = "LOG_LEVEL" }
 ```
 
+### Enum Arrays
+
+Wrap the enum name in brackets to get a `Vec` of enum values. This works for inline and external enums:
+
+```toml
+colors = { enum = "[Color]", variants = ["Red", "Green", "Blue"], default = ["Red", "Green"], env = "COLORS" }
+shades = { enum = "[Shade]", variants = ["Light", "Dark"], default = "Light", case_sensitive = false }
+levels = { enum = "[crate::LogLevel]", optional = true }
+```
+
+- The generated field is `Vec<Color>`, or `Option<Vec<Color>>` with `optional = true`.
+- `default` is an array of variant names; a single string is treated as a one-element list.
+- Values can be repeated or comma-separated: `--colors Blue --colors Red` or `--colors Blue,Red`. The env var is comma-separated too (`COLORS=Green,Blue`).
+- `case_sensitive = false` applies to each value.
+- `iter_map()` joins the values with commas (`"Red,Green"`).
+
+*Example from [vec_enum.toml](./example/vec_enum.toml)*
+
 ### Array Types
 
 Use bracket notation for arrays:
@@ -190,7 +208,7 @@ pub struct MyConfig {
 | **env**   | Environment variable name for runtime override |
 | **default** | Default value if neither env nor command line argument is set |
 | **doc**   | Documentation string displayed in help messages |
-| **enum**  | For inline enums: defines enum name and is used with `variants` |
+| **enum**  | Enum type name: inline (used with `variants`) or external path (e.g. `crate::LogLevel`); `[Name]` for an array of enums |
 | **variants** | Array of variant names for inline enum definitions |
 | **case_sensitive** | Enum fields only: set to `false` to match values ignoring case (default `true`) |
 | **optional** | Marks field as optional; value may be absent from config |
@@ -253,6 +271,8 @@ println!("{}", config.pwd.expose_secret()); // outputs: changeme
 - [second_config.toml](./example/second_config.toml)
 - [config_with_inner.toml](./example/config_with_inner.toml)
 - [config_with_secret.toml](./example/config_with_secret.toml)
+- [enum_case.toml](./example/enum_case.toml)
+- [vec_enum.toml](./example/vec_enum.toml)
 
 ---
 

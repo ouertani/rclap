@@ -49,8 +49,12 @@ pub(crate) fn get_field_type(
         };
     }
     if let Some(et) = enum_type {
+        let type_name = match parse_vec_enum(et) {
+            Some(inner) => format!("Vec<{inner}>"),
+            None => et.to_string(),
+        };
         return RawField {
-            type_name: et.to_string(),
+            type_name,
             is_native: false,
             is_vec: false,
         };
@@ -68,6 +72,13 @@ pub(crate) fn get_field_type(
             is_vec: false,
         }
     }
+}
+/// Returns the inner enum name for the vec form `"[Name]"`.
+pub(crate) fn parse_vec_enum(enum_type: &str) -> Option<&str> {
+    enum_type
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .map(str::trim)
 }
 #[derive(Clone, Debug)]
 pub(crate) struct RawField {
