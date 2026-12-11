@@ -1,6 +1,6 @@
 [package]
 name = "rclap_derive"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2024"
 categories = ["config"]
 description = "rclap is a Rust utility designed to simplify the use of the clap crate. It reduces boilerplate code by generating clap structures from a TOML configuration file, allowing you to define your command-line interface's requirements externally"
@@ -16,7 +16,7 @@ proc-macro = true
 clap = { version = "4.6", features = ["env", "derive"] }
 proc-macro2 = "1.0"
 quote = "1.0"
-rclap_core = { path = "../rclap_core", version = "2.0.0" }
+rclap_core = { path = "../rclap_core", version = "3.0.0" }
 syn = { version = "2.0", features = ["full"] }
 
 [lints]

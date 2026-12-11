@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.4.0...rclap_derive-v1.5.0) - 2026-12-11
+
+### Added
+
+- enable enum vec ([#46](https://github.com/ouertani/rclap/pull/46))
+
 ## [1.4.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.3.3...rclap_derive-v1.4.0) - 2026-12-01
 
 ### Added
