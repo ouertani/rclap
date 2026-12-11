@@ -218,3 +218,16 @@ fn test_external_enum_raw_ident_default() {
     assert_eq!(config.single, Keyword::r#type);
     assert_eq!(config.many, vec![Keyword::r#match, Keyword::r#type]);
 }
+#[test]
+fn test_section_fields_named_like_settings() {
+    use clap::Parser;
+    #[config(path = "section_keys.toml", export = true)]
+    struct MyConfig;
+
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.database.variants, "primary");
+    assert!(config.database.case_sensitive);
+
+    let config = MyConfig::try_parse_from(["app", "--variants", "replica"]).unwrap();
+    assert_eq!(config.database.variants, "replica");
+}

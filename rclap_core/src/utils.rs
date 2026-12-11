@@ -93,3 +93,42 @@ pub(crate) fn to_pascal_case(s: &str) -> String {
         None => String::new(),
     }
 }
+
+/// Keys accepted in a field definition. Any other key must hold a sub-table (a nested field).
+pub(crate) const FIELD_KEYS: [&str; 11] = [
+    "type",
+    "default",
+    "doc",
+    "env",
+    "optional",
+    "long",
+    "short",
+    "secret",
+    "enum",
+    "variants",
+    "case_sensitive",
+];
+
+/// Returns the known field key closest to `key`, if it is within a small edit distance.
+pub(crate) fn suggest_field_key(key: &str) -> Option<&'static str> {
+    FIELD_KEYS
+        .iter()
+        .map(|known| (levenshtein(key, known), *known))
+        .filter(|(distance, _)| *distance <= 2)
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, known)| known)
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut curr = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != *cb);
+            curr.push((prev[j] + cost).min(prev[j + 1] + 1).min(curr[j] + 1));
+        }
+        prev = curr;
+    }
+    prev[b.len()]
+}
