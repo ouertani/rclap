@@ -84,6 +84,30 @@ fn table_to_field_spec(
         None => format!("{struct_name}.{name}"),
         Some(pname) => format!("{pname}.{name}"),
     };
+    // No setting takes a table value, so a table is always a child field, even when its name
+    // matches a setting (e.g. a field called `variants` inside a `[section]`). Split them up
+    // first so the typed setting readers below only ever see non-table values.
+    let mut settings = toml::value::Table::new();
+    let mut subtype_fields = Vec::new();
+    for (key, value) in table {
+        if let toml::Value::Table(sub_table) = value {
+            let sub_field =
+                table_to_field_spec(key.clone(), sub_table, Some(id.clone()), struct_name);
+            subtype_fields.push(sub_field);
+        } else if FIELD_KEYS.contains(&key.as_str()) {
+            settings.insert(key.clone(), value.clone());
+        } else {
+            let hint = suggest_field_key(key)
+                .map(|known| format!(" Did you mean `{known}`?"))
+                .unwrap_or_default();
+            panic!(
+                "Unknown key `{key}` in field `{id}`.{hint} Valid keys: {}",
+                FIELD_KEYS.join(", ")
+            );
+        }
+    }
+    let table = &settings;
+
     let doc = get_str(table, "doc", &id);
     let enum_name = get_str(table, "enum", &id);
     // Validated here so `get_field_type` can rely on `type` being a string.
@@ -100,24 +124,6 @@ fn table_to_field_spec(
             ),
         }
     });
-    let mut subtype_fields = Vec::new();
-    for (sub_name, sub_value) in table {
-        if FIELD_KEYS.contains(&sub_name.as_str()) {
-            continue;
-        }
-        let toml::Value::Table(sub_table) = sub_value else {
-            let hint = suggest_field_key(sub_name)
-                .map(|known| format!(" Did you mean `{known}`?"))
-                .unwrap_or_default();
-            panic!(
-                "Unknown key `{sub_name}` in field `{id}`.{hint} Valid keys: {}",
-                FIELD_KEYS.join(", ")
-            );
-        };
-        let sub_field =
-            table_to_field_spec(sub_name.clone(), sub_table, Some(id.clone()), struct_name);
-        subtype_fields.push(sub_field);
-    }
     let field_type = get_field_type(table, !subtype_fields.is_empty(), name);
     let optional = get_bool(table, "optional", &id).unwrap_or(false);
     let is_secret = get_bool(table, "secret", &id).unwrap_or(false);
@@ -723,6 +729,67 @@ mode = { enum = "Mode", variants = ["A", "B"], default = "A", case_sensitive = f
 "#;
         let config_spec = ConfigSpec::load_toml_config(toml_content, "");
         assert_eq!(config_spec.fields.len(), 2);
+    }
+
+    #[test]
+    fn test_section_children_named_like_settings() {
+        // Child tables are fields even when their names collide with setting keys.
+        let toml_content = r#"
+[database]
+doc = "Database settings"
+variants = { type = "string", default = "primary" }
+case_sensitive = { type = "bool", default = "true" }
+default = { type = "int", default = "5" }
+env = { default = "prod", env = "DB_ENV" }
+"#;
+        let config_spec = ConfigSpec::load_toml_config(toml_content, "");
+        let db = config_spec.get_field("database").unwrap();
+        assert_eq!(db.doc.as_deref(), Some("Database settings"));
+        let fields = db.as_subtype_spec();
+        assert_eq!(fields.len(), 4);
+
+        let variants = get_field(fields, "variants").unwrap();
+        assert_eq!(variants.field_type, "String");
+        assert_eq!(variants.as_field_spec().default.as_deref(), Some("primary"));
+
+        let case_sensitive = get_field(fields, "case_sensitive").unwrap();
+        assert_eq!(case_sensitive.field_type, "bool");
+        assert_eq!(
+            case_sensitive.as_field_spec().default.as_deref(),
+            Some("true")
+        );
+
+        let default = get_field(fields, "default").unwrap();
+        assert_eq!(default.field_type, "i64");
+        assert_eq!(default.as_field_spec().default.as_deref(), Some("5"));
+
+        let env = get_field(fields, "env").unwrap();
+        assert_eq!(env.as_field_spec().env.as_deref(), Some("DB_ENV"));
+    }
+
+    #[test]
+    fn test_top_level_fields_named_like_settings() {
+        let toml_content = r#"
+variants = { type = "string", default = "primary" }
+case_sensitive = { type = "bool", default = "false" }
+"#;
+        let config_spec = ConfigSpec::load_toml_config(toml_content, "");
+        assert_eq!(config_spec.fields.len(), 2);
+        assert_eq!(
+            config_spec.get_field("variants").unwrap().field_type,
+            "String"
+        );
+        assert_eq!(
+            config_spec.get_field("case_sensitive").unwrap().field_type,
+            "bool"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `variants` in field `.mode`: expected an array of strings")]
+    fn test_variants_setting_still_validated() {
+        // A non-table `variants` is still the enum setting and keeps its type check.
+        ConfigSpec::load_toml_config(r#"mode = { enum = "Mode", variants = "A" }"#, "");
     }
 
     #[test]

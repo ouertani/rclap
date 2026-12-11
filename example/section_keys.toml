@@ -1,0 +1,5 @@
+# Fields inside a section may share names with setting keys.
+[database]
+doc = "Database settings"
+variants = { type = "string", default = "primary", long = "variants" }
+case_sensitive = { type = "bool", default = "true", long = "case-sensitive" }
