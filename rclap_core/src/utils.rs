@@ -86,12 +86,19 @@ pub(crate) struct RawField {
     pub is_native: bool,
     pub is_vec: bool,
 }
+/// Converts a TOML key to a PascalCase type name: `lag_tracker` -> `LagTracker`.
+/// Words are split on `_` and `-`; each word's first char is uppercased, the rest kept as-is.
 pub(crate) fn to_pascal_case(s: &str) -> String {
-    let mut chars = s.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
+    s.split(['_', '-'])
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().chain(chars).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect()
 }
 
 /// Keys accepted in a field definition. Any other key must hold a sub-table (a nested field).
