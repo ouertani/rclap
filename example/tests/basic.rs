@@ -231,3 +231,13 @@ fn test_section_fields_named_like_settings() {
     let config = MyConfig::try_parse_from(["app", "--variants", "replica"]).unwrap();
     assert_eq!(config.database.variants, "replica");
 }
+#[test]
+fn test_snake_case_section_type_name() {
+    use clap::Parser;
+    #[config(path = "snake_section.toml", export = true)]
+    struct MyConfig;
+
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    let tracker: LagTrackerConfig = config.lag_tracker;
+    assert_eq!(tracker.interval, 30);
+}

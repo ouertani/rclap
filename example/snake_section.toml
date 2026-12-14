@@ -1,0 +1,2 @@
+[lag_tracker]
+interval = { type = "u64", default = "30", doc = "Lag check interval in seconds" }

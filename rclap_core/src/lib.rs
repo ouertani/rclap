@@ -624,11 +624,14 @@ host = { type = "String", default = "localhost" }
     #[test]
     fn test_to_pascal_case() {
         assert_eq!(to_pascal_case("hello"), "Hello");
-        assert_eq!(to_pascal_case("hello_world"), "Hello_world");
+        assert_eq!(to_pascal_case("hello_world"), "HelloWorld");
         assert_eq!(to_pascal_case(""), "");
         assert_eq!(to_pascal_case("a"), "A");
         assert_eq!(to_pascal_case("API"), "API");
-        assert_eq!(to_pascal_case("snake_case_name"), "Snake_case_name");
+        assert_eq!(to_pascal_case("snake_case_name"), "SnakeCaseName");
+        assert_eq!(to_pascal_case("lag_tracker"), "LagTracker");
+        assert_eq!(to_pascal_case("kebab-case"), "KebabCase");
+        assert_eq!(to_pascal_case("_leading__double_"), "LeadingDouble");
     }
 
     #[test]
@@ -649,7 +652,7 @@ host = { type = "String", default = "localhost" }
         table.clear();
         assert_eq!(
             get_field_type(&table, true, "redis_config").type_name,
-            "Redis_configConfig"
+            "RedisConfigConfig"
         );
 
         // Test default string type
