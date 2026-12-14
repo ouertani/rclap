@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0](https://github.com/ouertani/rclap/compare/rclap_core-v3.1.0...rclap_core-v3.2.0) - 2026-12-14
+
+### Added
+
+- update the struct to be CamelCase in case of _ ([#52](https://github.com/ouertani/rclap/pull/52))
+
 ## [3.1.0](https://github.com/ouertani/rclap/compare/rclap_core-v3.0.0...rclap_core-v3.1.0) - 2026-12-11
 
 ### Added
