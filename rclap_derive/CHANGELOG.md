@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.6.1...rclap_derive-v1.7.0) - 2026-12-16
+
+### Added
+
+- generate UpperCamelCase enum variants while preserving configured values ([#54](https://github.com/ouertani/rclap/pull/54))
+
 ## [1.6.1](https://github.com/ouertani/rclap/compare/rclap_derive-v1.6.0...rclap_derive-v1.6.1) - 2026-12-14
 
 ### Other
