@@ -76,6 +76,14 @@ Enum values are case-sensitive by default. Set `case_sensitive = false` to accep
 style = { enum = "Style", variants = ["Light", "Dark", "System"], default = "Light", case_sensitive = false }
 ```
 
+Variant strings are used verbatim as the accepted CLI / env / serde values, while the generated Rust variants are UpperCamelCase (split on `_` and `-`):
+
+```toml
+auth_mode = { enum = "AuthMode", variants = ["connection_string", "workload_identity"], default = "workload_identity", env = "AUTH_MODE", long = "auth_mode" }
+```
+
+This generates `AuthMode::ConnectionString` and `AuthMode::WorkloadIdentity`, and accepts `AUTH_MODE=workload_identity` or `--auth_mode connection_string`. `Display` and `iter_map()` print the original string too. Two variants that map to the same Rust name (e.g. `"foo_bar"` and `"FooBar"`), or a `default` that is not one of the `variants`, fail at compile time.
+
 For external enums:
 
 ```toml
@@ -250,7 +258,7 @@ pub struct MyConfig {
 | **default** | Default value if neither env nor command line argument is set |
 | **doc**   | Documentation string displayed in help messages |
 | **enum**  | Enum type name: inline (used with `variants`) or external path (e.g. `crate::LogLevel`); `[Name]` for an array of enums |
-| **variants** | Array of variant names for inline enum definitions |
+| **variants** | Array of accepted values for inline enum definitions; Rust variants are their UpperCamelCase form (`workload_identity` → `WorkloadIdentity`) |
 | **case_sensitive** | Enum fields only: set to `false` to match values ignoring case (default `true`) |
 | **optional** | Marks field as optional; value may be absent from config |
 | **long**  | Long flag name (same as clap); if not specified, the id value is used |

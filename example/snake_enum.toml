@@ -1,0 +1,3 @@
+mode = { enum = "AuthMode", variants = ["connection_string", "workload_identity", "cli"], default = "workload_identity", env = "AUTH_MODE", long = "mode" }
+format = { enum = "LogFormat", variants = ["json", "text"], default = "JSON", case_sensitive = false, long = "format" }
+units = { enum = "[Unit]", variants = ["hours", "days", "weeks"], default = ["hours", "weeks"], long = "units" }

@@ -241,3 +241,44 @@ fn test_snake_case_section_type_name() {
     let tracker: LagTrackerConfig = config.lag_tracker;
     assert_eq!(tracker.interval, 30);
 }
+
+#[test]
+#[serial]
+fn test_snake_case_enum_variants() {
+    use clap::Parser;
+    #[config(path = "snake_enum.toml", derives = [serde::Serialize, serde::Deserialize])]
+    struct MyConfig;
+
+    // Rust variants are UpperCamelCase; defaults use the TOML spelling.
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.mode, AuthMode::WorkloadIdentity);
+    assert_eq!(config.format, LogFormat::Json);
+    assert_eq!(config.units, vec![Unit::Hours, Unit::Weeks]);
+
+    // CLI values keep the snake_case spelling.
+    let config =
+        MyConfig::try_parse_from(["app", "--mode", "connection_string", "--units", "days"])
+            .unwrap();
+    assert_eq!(config.mode, AuthMode::ConnectionString);
+    assert_eq!(config.units, vec![Unit::Days]);
+    assert!(MyConfig::try_parse_from(["app", "--mode", "ConnectionString"]).is_err());
+
+    // Env values too.
+    unsafe { std::env::set_var("AUTH_MODE", "cli") };
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    unsafe { std::env::remove_var("AUTH_MODE") };
+    assert_eq!(config.mode, AuthMode::Cli);
+
+    // Display, iter_map and serde all use the TOML spelling.
+    assert_eq!(AuthMode::WorkloadIdentity.to_string(), "workload_identity");
+    let map = config.iter_map();
+    assert_eq!(map["mode"], "cli");
+    assert_eq!(map["units"], "hours,weeks");
+    use serde::Deserialize;
+    use serde::de::value::{Error, StrDeserializer};
+    let de = StrDeserializer::<Error>::new("workload_identity");
+    assert_eq!(
+        AuthMode::deserialize(de).unwrap(),
+        AuthMode::WorkloadIdentity
+    );
+}

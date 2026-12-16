@@ -61,6 +61,33 @@ pub struct EnumField {
     #[serde(default)]
     pub vec_default: Option<Vec<String>>,
 }
+impl EnumField {
+    /// Rust identifier generated for an inline variant: `workload_identity` -> `WorkloadIdentity`.
+    /// The TOML string itself stays the accepted CLI/env value.
+    pub fn variant_ident(variant: &str) -> String {
+        crate::utils::to_pascal_case(variant)
+    }
+
+    /// Resolves a default value to the Rust variant identifier it refers to.
+    /// Inline enums match it against `variants` (ignoring case unless `case_sensitive`);
+    /// external enums (no `variants`) use the value verbatim, e.g. `r#type`.
+    pub fn default_ident(&self, value: &str) -> Option<String> {
+        let value = value.trim();
+        if self.variants.is_empty() {
+            return Some(value.to_string());
+        }
+        self.variants
+            .iter()
+            .find(|v| {
+                if self.case_sensitive {
+                    v.as_str() == value
+                } else {
+                    v.eq_ignore_ascii_case(value)
+                }
+            })
+            .map(|v| Self::variant_ident(v))
+    }
+}
 #[derive(serde::Deserialize, Clone, Debug)]
 pub struct VecField {
     pub default: Option<Value>,

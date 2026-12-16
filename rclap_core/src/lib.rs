@@ -185,7 +185,7 @@ fn table_to_field_spec(
                 } else {
                     (default, None)
                 };
-                GenericSpec::EnumSpec(EnumField {
+                let enum_field = EnumField {
                     env,
                     long_arg,
                     short_arg,
@@ -196,7 +196,9 @@ fn table_to_field_spec(
                     case_sensitive,
                     is_vec,
                     vec_default,
-                })
+                };
+                validate_enum_variants(&enum_field, &id);
+                GenericSpec::EnumSpec(enum_field)
             }
             None => GenericSpec::ExternalSpec(ExternalStruct {
                 long_arg,
@@ -206,6 +208,34 @@ fn table_to_field_spec(
     };
 
     Spec::new(toml_tag_name, id, field_type.type_name, doc, variant)
+}
+
+/// Inline enums: variants must map to distinct Rust identifiers and defaults must name a variant.
+fn validate_enum_variants(e: &EnumField, id: &str) {
+    if e.variants.is_empty() {
+        return;
+    }
+    let mut seen: HashMap<String, &str> = HashMap::new();
+    for v in &e.variants {
+        let ident = EnumField::variant_ident(v);
+        assert!(
+            !ident.is_empty(),
+            "Invalid enum variant `\"{v}\"` in field `{id}`: no identifier characters"
+        );
+        if let Some(prev) = seen.insert(ident.clone(), v) {
+            panic!(
+                "Invalid `variants` in field `{id}`: `\"{prev}\"` and `\"{v}\"` both map to the Rust variant `{ident}`"
+            );
+        }
+    }
+    let defaults = e.default.iter().chain(e.vec_default.iter().flatten());
+    for d in defaults {
+        assert!(
+            e.default_ident(d).is_some(),
+            "Invalid `default` in field `{id}`: `\"{d}\"` is not one of the variants [{}]",
+            e.variants.join(", ")
+        );
+    }
 }
 
 /// Reads an optional string key, failing if it is present with another TOML type.
@@ -619,6 +649,53 @@ host = { type = "String", default = "localhost" }
         let file_path = PathBuf::from("nonexistent.toml");
         let result = ConfigSpec::from_file(&file_path, "");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_enum_variant_idents() {
+        let config_spec = ConfigSpec::load_toml_config(
+            r#"
+mode = { enum = "Mode", variants = ["connection_string", "cli"], default = "CLI", case_sensitive = false }
+ext = { enum = "crate::Keyword", default = "r#type" }
+"#,
+            "",
+        );
+        let GenericSpec::EnumSpec(e) = &config_spec.get_field("mode").unwrap().variant else {
+            panic!("expected enum");
+        };
+        assert_eq!(
+            EnumField::variant_ident("connection_string"),
+            "ConnectionString"
+        );
+        assert_eq!(EnumField::variant_ident("SignAndEncrypt"), "SignAndEncrypt");
+        assert_eq!(e.default_ident("CLI").as_deref(), Some("Cli"));
+        assert_eq!(e.default_ident("nope"), None);
+        let GenericSpec::EnumSpec(ext) = &config_spec.get_field("ext").unwrap().variant else {
+            panic!("expected enum");
+        };
+        assert_eq!(ext.default_ident("r#type").as_deref(), Some("r#type"));
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid `variants` in field `.mode`: `\"foo_bar\"` and `\"FooBar\"` both map to the Rust variant `FooBar`"
+    )]
+    fn test_enum_variant_ident_collision() {
+        ConfigSpec::load_toml_config(
+            r#"mode = { enum = "Mode", variants = ["foo_bar", "FooBar"] }"#,
+            "",
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid `default` in field `.mode`: `\"Cli\"` is not one of the variants [cli]"
+    )]
+    fn test_enum_default_not_a_variant() {
+        ConfigSpec::load_toml_config(
+            r#"mode = { enum = "Mode", variants = ["cli"], default = "Cli" }"#,
+            "",
+        );
     }
 
     #[test]
