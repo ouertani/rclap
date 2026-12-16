@@ -274,8 +274,11 @@ fn generate_single_struct(
                     }
                     let enum_ty: TokenStream = e.enum_name.parse().expect("Invalid enum path");
                     let variant_expr = |v: &str| {
+                        let ident = e.default_ident(v).unwrap_or_else(|| {
+                            panic!("Invalid enum variant `{v}` in default of `{}`", field.name)
+                        });
                         // `parse_str` (unlike `Ident::new`) accepts raw identifiers such as `r#type`.
-                        let variant: syn::Ident = syn::parse_str(v.trim()).unwrap_or_else(|_| {
+                        let variant: syn::Ident = syn::parse_str(&ident).unwrap_or_else(|_| {
                             panic!("Invalid enum variant `{v}` in default of `{}`", field.name)
                         });
                         quote! { #enum_ty::#variant }
@@ -388,13 +391,33 @@ fn generate_enum(
     enum_spec: &EnumField,
     extra_derives: &[syn::Path],
 ) -> TokenStream {
+    let variant_ident = |variant_name: &str| -> syn::Ident {
+        let ident = EnumField::variant_ident(variant_name);
+        syn::parse_str(&ident).unwrap_or_else(|_| {
+            panic!(
+                "Invalid enum variant `{variant_name}` in `{enum_ident}`: `{ident}` is not a valid Rust identifier"
+            )
+        })
+    };
+    // Serde keeps the TOML spelling too when the enum derives Serialize/Deserialize.
+    let has_serde = extra_derives.iter().any(|p| {
+        p.segments
+            .last()
+            .is_some_and(|s| s.ident == "Serialize" || s.ident == "Deserialize")
+    });
     let variants: Vec<TokenStream> = enum_spec
         .variants
         .iter()
         .map(|variant_name| {
-            let variant_ident = syn::Ident::new(variant_name, proc_macro2::Span::call_site());
-
+            let variant_ident = variant_ident(variant_name);
+            let serde_rename = if has_serde {
+                quote! { #[serde(rename = #variant_name)] }
+            } else {
+                quote! {}
+            };
             quote! {
+                #[value(name = #variant_name)]
+                #serde_rename
                 #variant_ident,
             }
         })
@@ -404,7 +427,7 @@ fn generate_enum(
         .variants
         .iter()
         .map(|variant_name| {
-            let variant_ident = syn::Ident::new(variant_name, proc_macro2::Span::call_site());
+            let variant_ident = variant_ident(variant_name);
             quote! {
                 #enum_ident::#variant_ident => write!(f, #variant_name),
             }
