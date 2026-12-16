@@ -79,7 +79,7 @@ style = { enum = "Style", variants = ["Light", "Dark", "System"], default = "Lig
 Variant strings are used verbatim as the accepted CLI / env / serde values, while the generated Rust variants are UpperCamelCase (split on `_` and `-`):
 
 ```toml
-auth_mode = { enum = "AuthMode", variants = ["connection_string", "workload_identity"], default = "workload_identity", env = "AUTH_MODE" }
+auth_mode = { enum = "AuthMode", variants = ["connection_string", "workload_identity"], default = "workload_identity", env = "AUTH_MODE", long = "auth_mode" }
 ```
 
 This generates `AuthMode::ConnectionString` and `AuthMode::WorkloadIdentity`, and accepts `AUTH_MODE=workload_identity` or `--auth_mode connection_string`. `Display` and `iter_map()` print the original string too. Two variants that map to the same Rust name (e.g. `"foo_bar"` and `"FooBar"`), or a `default` that is not one of the `variants`, fail at compile time.
