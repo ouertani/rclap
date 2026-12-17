@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0](https://github.com/ouertani/rclap/compare/rclap_core-v3.4.0...rclap_core-v3.5.0) - 2026-12-17
+
+### Added
+
+- support type = "nonzero_<int>" fields as std::num::NonZero* types ([#66](https://github.com/ouertani/rclap/pull/66))
+- support type = "duration" fields with std/chrono/jiff backends ([#64](https://github.com/ouertani/rclap/pull/64))
+- preserve TOML field order in generated configs; split rclap_derive into modules ([#58](https://github.com/ouertani/rclap/pull/58))
+
 ## [3.4.0](https://github.com/ouertani/rclap/compare/rclap_core-v3.3.0...rclap_core-v3.4.0) - 2026-12-17
 
 ### Added
