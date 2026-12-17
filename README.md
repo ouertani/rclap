@@ -361,8 +361,8 @@ clap = { version = "4.5", features = ["env", "derive"] }
 
 ```toml
 [dependencies]
-rclap = { version = "1.0", features = ["secrecy"] }  # Enable secret wrapper types
-rclap = { version = "1.0", features = ["url"] }      # Enable `type = "url"` fields
+# `secrecy`: secret wrapper types; `url`: `type = "url"` fields
+rclap = { version = "1.0", features = ["secrecy", "url"] }
 
 [dev-dependencies]
 clap = { version = "4.5", features = ["env", "derive"] }
