@@ -12,7 +12,7 @@ repository = "https://github.com/ouertani/rclap"
 
 [features]
 secrecy = ["dep:secrecy"]
-serde = ["dep:serde", "url?/serde", "jiff?/serde"]
+serde = ["dep:serde", "url?/serde", "jiff?/serde", "chrono?/serde"]
 url = ["dep:url", "rclap_derive/url"]
 chrono = ["dep:chrono", "rclap_derive/chrono"]
 jiff = ["dep:jiff", "rclap_derive/jiff"]

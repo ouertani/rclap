@@ -2,7 +2,10 @@
 //! compile-time validation of defaults.
 use proc_macro2::TokenStream;
 use quote::quote;
-use rclap_core::{CHRONO_DURATION, DURATION, JIFF_DURATION, Spec, duration::parse_nanos};
+use rclap_core::{
+    CHRONO_DURATION, DURATION, JIFF_DURATION, Spec,
+    duration::{self, parse_for},
+};
 
 struct Backend {
     /// Name used in `backend = "..."` and, for chrono/jiff, the `rclap` feature.
@@ -10,7 +13,8 @@ struct Backend {
     parse: &'static str,
     format: &'static str,
     enabled: bool,
-    signed: bool,
+    /// Range / sign rules, shared with the runtime parsers.
+    kind: duration::Backend,
 }
 
 /// The backend of a duration field (`T` or `Vec<T>`), or `None` for any other type.
@@ -25,7 +29,7 @@ fn backend(field_type: &str) -> Option<Backend> {
             parse: "rclap::duration::parse_std",
             format: "rclap::duration::format_std",
             enabled: true,
-            signed: false,
+            kind: duration::Backend::Std,
         }
     } else if elem == CHRONO_DURATION {
         Backend {
@@ -33,7 +37,7 @@ fn backend(field_type: &str) -> Option<Backend> {
             parse: "rclap::duration::parse_chrono",
             format: "rclap::duration::format_chrono",
             enabled: cfg!(feature = "chrono"),
-            signed: true,
+            kind: duration::Backend::Chrono,
         }
     } else if elem == JIFF_DURATION {
         Backend {
@@ -41,7 +45,7 @@ fn backend(field_type: &str) -> Option<Backend> {
             parse: "rclap::duration::parse_jiff",
             format: "rclap::duration::format_jiff",
             enabled: cfg!(feature = "jiff"),
-            signed: true,
+            kind: duration::Backend::Jiff,
         }
     } else {
         return None;
@@ -87,18 +91,13 @@ pub(crate) fn format_expr(elem_type: &str, value: &TokenStream) -> Option<TokenS
     Some(quote! { #format(#value) })
 }
 
-/// Rejects a malformed (or, for `std`, negative) default at compile time.
+/// Rejects a default that is malformed or outside the backend's range at compile time, with the
+/// same check (`rclap_core::duration::parse_for`) the runtime parser applies.
 pub(crate) fn check_default(field: &Spec, value: &str) {
     let Some(b) = backend(&field.field_type) else {
         return;
     };
-    match parse_nanos(value) {
-        Err(e) => panic!("Invalid duration default in field `{}`: {e}", field.id),
-        Ok(n) if n < 0 && !b.signed => panic!(
-            "Invalid duration default `{value}` in field `{}`: negative durations need \
-             `backend = \"chrono\"` or `\"jiff\"`",
-            field.id
-        ),
-        Ok(_) => {}
+    if let Err(e) = parse_for(value, b.kind) {
+        panic!("Invalid duration default in field `{}`: {e}", field.id);
     }
 }
