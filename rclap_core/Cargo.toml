@@ -11,7 +11,8 @@ readme = "../README.md"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
-toml = "1.1.2"
+# `preserve_order`: keep fields in TOML file order (deterministic codegen).
+toml = { version = "1.1.2", features = ["preserve_order"] }
 
 [dev-dependencies]
 tempfile = "3.22"
