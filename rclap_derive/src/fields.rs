@@ -3,7 +3,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use rclap_core::{GenericSpec, Spec};
 
-use crate::{defaults, duration, enums, url::check_url_feature};
+use crate::{defaults, duration, enums, nonzero, url::check_url_feature};
 
 pub(crate) fn generate_single_struct(
     struct_ident: &proc_macro2::Ident,
@@ -33,6 +33,7 @@ pub(crate) fn generate_single_struct(
 fn generate_field(field: &Spec) -> TokenStream {
     check_url_feature(field);
     duration::check_field(field);
+    nonzero::check_field(field);
     let field_name = syn::Ident::new(&field.name, proc_macro2::Span::call_site());
     let field_type: TokenStream = field.field_type.parse().expect("Invalid type in config");
 

@@ -20,6 +20,24 @@ pub const DURATION: &str = "std::time::Duration";
 pub const CHRONO_DURATION: &str = "rclap::chrono::TimeDelta";
 /// `type = "duration", backend = "jiff"`, via the `jiff` re-exported by `rclap`.
 pub const JIFF_DURATION: &str = "rclap::jiff::SignedDuration";
+/// Prefix of the `std::num::NonZero*` types generated for `type = "nonzero_<int>"`.
+pub const NONZERO_PREFIX: &str = "std::num::NonZero";
+/// Integer types with a `nonzero_<int>` form (`nonzero_u32` -> `std::num::NonZeroU32`).
+pub const NONZERO_INTS: [&str; 10] = [
+    "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize",
+];
+
+/// The integer behind a non-zero type: `"u32"` for `std::num::NonZeroU32` or
+/// `Vec<std::num::NonZeroU32>`, `None` for any other type.
+#[must_use]
+pub fn nonzero_int(type_name: &str) -> Option<&'static str> {
+    let elem = type_name
+        .strip_prefix("Vec<")
+        .and_then(|t| t.strip_suffix('>'))
+        .unwrap_or(type_name);
+    let int = elem.strip_prefix(NONZERO_PREFIX)?.to_lowercase();
+    NONZERO_INTS.into_iter().find(|i| *i == int)
+}
 #[derive(serde::Deserialize, Debug)]
 pub struct ConfigSpec {
     pub fields: Vec<Spec>,
@@ -787,6 +805,10 @@ ext = { enum = "crate::Keyword", default = "r#type" }
             ("f64", "f64"),
             ("url", "rclap::Url"),
             ("Url", "rclap::Url"),
+            ("nonzero_u32", "std::num::NonZeroU32"),
+            ("NonZero_usize", "std::num::NonZeroUsize"),
+            ("nonzero_i8", "std::num::NonZeroI8"),
+            ("nonzero_isize", "std::num::NonZeroIsize"),
         ];
         for (input, expected) in cases {
             let mut table = Map::new();
@@ -803,6 +825,7 @@ ext = { enum = "crate::Keyword", default = "r#type" }
             ("[int]", "Vec<i64>"),
             ("[float]", "Vec<f64>"),
             ("[url]", "Vec<rclap::Url>"),
+            ("[nonzero_u16]", "Vec<std::num::NonZeroU16>"),
         ];
         for (input, expected) in vec_cases {
             let mut table = Map::new();
@@ -854,6 +877,20 @@ list = { type = "[duration]", backend = "chrono", default = ["1s"] }
     #[should_panic(expected = "Invalid `backend` in field `.port`: `backend` only applies to")]
     fn test_backend_on_non_duration() {
         ConfigSpec::load_toml_config(r#"port = { type = "int", backend = "jiff" }"#, "");
+    }
+
+    #[test]
+    fn test_nonzero_int() {
+        assert_eq!(nonzero_int("std::num::NonZeroU32"), Some("u32"));
+        assert_eq!(nonzero_int("Vec<std::num::NonZeroUsize>"), Some("usize"));
+        assert_eq!(nonzero_int("u32"), None);
+        assert_eq!(nonzero_int("std::num::NonZeroF32"), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid type `nonzero_f32`: non-zero types exist for nonzero_i8")]
+    fn test_nonzero_float_rejected() {
+        ConfigSpec::load_toml_config(r#"x = { type = "nonzero_f32", default = "1" }"#, "");
     }
 
     #[test]

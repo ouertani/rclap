@@ -253,7 +253,7 @@ pub struct MyConfig {
 
 | Setting   | Description    |
 |-----------|----------------|
-| **type**  | Data type: `int` (=`i64`), `float` (=`f64`), `bool`, `string`, `path`, `url` (=`rclap::Url`), `duration` (see below), `char`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `isize`, `f32`, `f64`, `[T]` for arrays (e.g., `[int]`, `[i32]`, `[char]`, `[url]`, `[duration]`) |
+| **type**  | Data type: `int` (=`i64`), `float` (=`f64`), `bool`, `string`, `path`, `url` (=`rclap::Url`), `duration` (see below), `char`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `isize`, `f32`, `f64`, `nonzero_<int>` (e.g. `nonzero_u32` = `std::num::NonZeroU32`, see below), `[T]` for arrays (e.g., `[int]`, `[i32]`, `[char]`, `[url]`, `[duration]`, `[nonzero_u16]`) |
 | **env**   | Environment variable name for runtime override |
 | **default** | Default value if neither env nor command line argument is set |
 | **doc**   | Documentation string displayed in help messages |
@@ -304,6 +304,20 @@ backoff = { type = "[duration]", default = ["100ms", "1s", "10s"] }
 - `std` durations cannot be negative. `chrono` and `jiff` accept a leading `-`; on the command line pass it as `--flag=-1s`, because clap reads a separate `-1s` as another flag.
 - `iter_map()` writes values back in the same syntax (`5s`, `1h30m`), so they can be parsed again. The functions are public in `rclap::duration` (`parse_std`, `format_std`, …).
 - Using `backend = "chrono"` or `"jiff"` without the matching feature fails the build with a message naming the feature. `secret = true` is not supported on durations.
+
+### Non-zero integers
+
+`type = "nonzero_<int>"` generates the matching `std::num::NonZero*` type, for `i8`, `i16`, `i32`, `i64`, `isize`, `u8`, `u16`, `u32`, `u64` and `usize`. Use it for sizes and counts where `0` makes no sense (pool sizes, page sizes, buffer lengths):
+
+```toml
+pool_size = { type = "nonzero_u32", default = "8", env = "REDIS_POOL_SIZE" }
+page_size = { type = "nonzero_u16", default = "100" }
+shards    = { type = "[nonzero_u16]", default = [1, 2, 4] }
+```
+
+- `0` (or an out-of-range value) from the command line or the environment fails at startup. A zero, out-of-range or non-integer `default` fails the build.
+- Read the plain integer with `.get()` (`config.pool_size.get()` is a `u32`). `iter_map()` shows the number.
+- `secret = true` is not supported on non-zero fields.
 
 ---
 

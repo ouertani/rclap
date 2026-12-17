@@ -442,3 +442,56 @@ fn test_duration_types() {
     let config = MyConfig::try_parse_from(["app", "--myconfig.ttl=-1m"]).unwrap();
     assert_eq!(config.ttl, TimeDelta::minutes(-1));
 }
+
+#[test]
+#[serial]
+fn test_nonzero_types() {
+    use clap::Parser;
+    use std::num::{NonZeroI32, NonZeroU8, NonZeroU16, NonZeroU32, NonZeroUsize};
+    #[config("nonzero_types.toml")]
+    struct MyConfig;
+
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.workers, NonZeroUsize::new(4).unwrap());
+    assert_eq!(config.offset, NonZeroI32::new(-1).unwrap());
+    assert_eq!(config.retries, None);
+    assert_eq!(
+        config.shards,
+        [1, 2, 4].map(|n| NonZeroU16::new(n).unwrap()).to_vec()
+    );
+    assert_eq!(config.redis.pool_size, NonZeroU32::new(8).unwrap());
+    assert_eq!(config.lag_tracker.size, NonZeroUsize::new(1024).unwrap());
+    assert_eq!(config.graphql.page_size, NonZeroU16::new(100).unwrap());
+    // The value is still easy to use as a plain integer.
+    assert_eq!(config.redis.pool_size.get(), 8u32);
+
+    let map = config.iter_map();
+    assert_eq!(map["workers"], "4");
+    assert_eq!(map["offset"], "-1");
+    assert_eq!(map["retries"], "");
+    assert_eq!(map["shards"], "1,2,4");
+    assert_eq!(map["redis.pool_size"], "8");
+
+    let config = MyConfig::try_parse_from(["app", "--myconfig.retries", "3"]).unwrap();
+    assert_eq!(config.retries, NonZeroU8::new(3));
+
+    // 0 is rejected wherever it comes from: CLI, env, list elements.
+    for args in [
+        ["app", "--myconfig.workers", "0"],
+        ["app", "--myconfig.retries", "0"],
+        ["app", "--myconfig.shards", "0"],
+        ["app", "--myconfig.retries", "256"],
+    ] {
+        let err = MyConfig::try_parse_from(args).unwrap_err();
+        assert_eq!(
+            err.kind(),
+            clap::error::ErrorKind::ValueValidation,
+            "{args:?}"
+        );
+    }
+    unsafe { std::env::set_var("REDIS_POOL_SIZE", "0") };
+    let err = MyConfig::try_parse_from(["app"]);
+    unsafe { std::env::remove_var("REDIS_POOL_SIZE") };
+    let err = err.unwrap_err();
+    assert!(err.to_string().contains("zero"), "{err}");
+}

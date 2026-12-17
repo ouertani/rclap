@@ -3,7 +3,7 @@ use proc_macro2::{Literal, TokenStream};
 use quote::quote;
 use rclap_core::{Field, PATH_BUF, Spec, URL, ast::VecField};
 
-use crate::{duration, url::check_url_default};
+use crate::{duration, nonzero, url::check_url_default};
 
 /// Default for a scalar field (`type = "int"`, `"string"`, `"url"`, ...).
 pub(crate) fn scalar_default(field: &Spec, f: &Field) -> Option<TokenStream> {
@@ -12,11 +12,13 @@ pub(crate) fn scalar_default(field: &Spec, f: &Field) -> Option<TokenStream> {
         check_url_default(default, &field.id);
     }
     duration::check_default(field, default);
+    nonzero::check_default(field, default);
     // These are parsed from the string at runtime (`FromStr` or the field's value parser).
     let tokens = if field.field_type == "String"
         || field.field_type == PATH_BUF
         || field.field_type == URL
         || duration::is_duration(&field.field_type)
+        || nonzero::is_nonzero(&field.field_type)
         || field.optional
         || field.secret
     {
@@ -99,6 +101,19 @@ pub(crate) fn vec_default(field: &Spec, f: &VecField) -> Option<TokenStream> {
             v.as_str()
                 .unwrap_or_else(|| panic!("Invalid path default for `{}`", field.id))
         });
+        quote! { default_values = [#(#defaults),*] }
+    } else if nonzero::is_nonzero(field_type) {
+        // No `NonZero*` literal exists, so pass the checked integers to clap as strings.
+        let defaults: Vec<String> = default
+            .iter()
+            .map(|v| {
+                let v = v
+                    .as_integer()
+                    .map_or_else(|| v.to_string(), |i| i.to_string());
+                nonzero::check_default(field, &v);
+                v
+            })
+            .collect();
         quote! { default_values = [#(#defaults),*] }
     } else if duration::is_duration(field_type) {
         let defaults = default.iter().map(|v| {
