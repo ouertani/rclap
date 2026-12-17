@@ -6,6 +6,7 @@ grace = { type = "duration", backend = "jiff", default = "1h 30m" }
 idle = { type = "duration", optional = true, env = "IDLE" }
 backoff = { type = "[duration]", default = ["100ms", "1s", "10s"], env = "BACKOFF" }
 windows = { type = "[duration]", backend = "jiff", default = [] }
+retry_delays = { type = "[duration]", optional = true }
 
 [http]
 read_timeout = { type = "duration", backend = "chrono", default = "30s" }

@@ -32,11 +32,16 @@ pub(crate) fn generate_iter_map_impl(
                         .and_then(|t| t.strip_suffix('>'))
                         .unwrap_or(&field.field_type);
                     let item = value_to_string(elem, &quote! { v });
+                    // `Option<Vec<T>>`: flatten so `v` is a `&T`, as for vec enums below.
+                    let values = if field.optional {
+                        quote! { self.#field_name.iter().flatten() }
+                    } else {
+                        quote! { self.#field_name.iter() }
+                    };
                     quote! {
                         map.insert(
                             #key.to_string(),
-                            self.#field_name
-                                .iter()
+                            #values
                                 .map(|v| #item)
                                 .collect::<Vec<_>>()
                                 .join(","),

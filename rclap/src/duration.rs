@@ -11,7 +11,7 @@
 //! | `chrono`          | `chrono::TimeDelta`        | `chrono` |
 //! | `jiff`            | `jiff::SignedDuration`     | `jiff`   |
 
-pub use rclap_core::duration::{DurationError, format_nanos, parse_nanos};
+pub use rclap_core::duration::{Backend, DurationError, format_nanos, parse_for, parse_nanos};
 
 const NANOS_PER_SEC: i128 = 1_000_000_000;
 
@@ -25,13 +25,8 @@ fn split(nanos: i128) -> (i128, i128) {
 /// # Errors
 /// Malformed input, a negative duration, or one too large for `Duration`.
 pub fn parse_std(s: &str) -> Result<std::time::Duration, DurationError> {
-    let nanos = parse_nanos(s)?;
-    if nanos < 0 {
-        return Err(DurationError::new(
-            s,
-            "negative durations need `backend = \"chrono\"` or `\"jiff\"`",
-        ));
-    }
+    // Range (incl. sign) checked by `parse_for`, the same check used for compile-time defaults.
+    let nanos = parse_for(s, Backend::Std)?;
     let (secs, sub) = split(nanos);
     let secs = u64::try_from(secs).map_err(|_| DurationError::new(s, "duration too large"))?;
     // `sub` is in 0..1e9, so the cast is lossless.
@@ -50,8 +45,8 @@ pub fn format_std(d: &std::time::Duration) -> String {
 /// Malformed input or a duration outside `TimeDelta`'s range.
 #[cfg(feature = "chrono")]
 pub fn parse_chrono(s: &str) -> Result<chrono::TimeDelta, DurationError> {
-    let nanos = parse_nanos(s)?;
-    let out_of_range = || DurationError::new(s, "duration out of range for chrono::TimeDelta");
+    let nanos = parse_for(s, Backend::Chrono)?;
+    let out_of_range = || DurationError::new(s, "out of range for chrono::TimeDelta");
     // `TimeDelta::new` wants a non-negative sub-second part.
     let secs = i64::try_from(nanos.div_euclid(NANOS_PER_SEC)).map_err(|_| out_of_range())?;
     let sub = nanos.rem_euclid(NANOS_PER_SEC) as u32;
@@ -72,10 +67,10 @@ pub fn format_chrono(d: &chrono::TimeDelta) -> String {
 /// Malformed input or a duration outside `SignedDuration`'s range.
 #[cfg(feature = "jiff")]
 pub fn parse_jiff(s: &str) -> Result<jiff::SignedDuration, DurationError> {
-    let nanos = parse_nanos(s)?;
+    let nanos = parse_for(s, Backend::Jiff)?;
     let (secs, sub) = split(nanos);
     let secs = i64::try_from(secs)
-        .map_err(|_| DurationError::new(s, "duration out of range for jiff::SignedDuration"))?;
+        .map_err(|_| DurationError::new(s, "out of range for jiff::SignedDuration"))?;
     // `sub` has the same sign as `secs` and |sub| < 1e9, so `new` cannot overflow.
     Ok(jiff::SignedDuration::new(secs, sub as i32))
 }
@@ -85,4 +80,43 @@ pub fn parse_jiff(s: &str) -> Result<jiff::SignedDuration, DurationError> {
 #[must_use]
 pub fn format_jiff(d: &jiff::SignedDuration) -> String {
     format_nanos(d.as_nanos())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The hardcoded `Backend::range` must match each type's real limits.
+    #[test]
+    fn backend_ranges_match_types() {
+        let max = std::time::Duration::MAX;
+        assert_eq!(
+            Backend::Std.range().1,
+            i128::from(max.as_secs()) * NANOS_PER_SEC + i128::from(max.subsec_nanos())
+        );
+        assert_eq!(parse_std(&format_std(&max)), Ok(max));
+    }
+
+    #[cfg(feature = "chrono")]
+    #[test]
+    fn chrono_range_matches_type() {
+        let (min, max) = Backend::Chrono.range();
+        assert_eq!(parse_chrono(&format_nanos(max)), Ok(chrono::TimeDelta::MAX));
+        assert_eq!(parse_chrono(&format_nanos(min)), Ok(chrono::TimeDelta::MIN));
+        assert_eq!(format_chrono(&chrono::TimeDelta::MAX), format_nanos(max));
+    }
+
+    #[cfg(feature = "jiff")]
+    #[test]
+    fn jiff_range_matches_type() {
+        let (min, max) = Backend::Jiff.range();
+        assert_eq!(
+            parse_jiff(&format_nanos(max)),
+            Ok(jiff::SignedDuration::MAX)
+        );
+        assert_eq!(
+            parse_jiff(&format_nanos(min)),
+            Ok(jiff::SignedDuration::MIN)
+        );
+    }
 }

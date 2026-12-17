@@ -311,6 +311,8 @@ backoff = { type = "[duration]", default = ["100ms", "1s", "10s"] }
 
 Enable the `secret` feature to access secure wrapper types for passwords, tokens, and API keys. When a field is marked with `secret = true`, its value is hidden in Display and Debug output.
 
+`secret = true` applies to single-value fields only. On an array, enum or section it fails the build instead of being silently ignored, so a value marked secret is never printed in clear.
+
 ### Secret Types
 
 **`Secret<S>`** - Generic wrapper for any type implementing `CloneableSecret`:
