@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.9.0...rclap_derive-v2.0.0) - 2026-12-17
+
+### Other
+
+- bump versions ([#68](https://github.com/ouertani/rclap/pull/68))
+
 ## [1.9.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.8.0...rclap_derive-v1.9.0) - 2026-12-17
 
 ### Added
