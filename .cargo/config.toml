@@ -1,0 +1,5 @@
+# `cargo lf` / `cargo lc` / `cargo lt` run the cargo-make tasks of the same name (Makefile.toml).
+[alias]
+lf = "make lf" # fix, then every check
+lc = "make lc" # every check
+lt = "make lt" # tests (default + secrecy)

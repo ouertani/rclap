@@ -153,8 +153,19 @@
 //!
 //! Enable the `url` feature to use `type = "url"` fields (parsed into `Url`, a re-export of
 //! `url::Url`).
+//!
+//! `type = "duration"` fields (`"5s"`, `"1h30m"`) are `std::time::Duration` by default; add
+//! `backend = "chrono"` or `backend = "jiff"` with the matching feature for `chrono::TimeDelta` or
+//! `jiff::SignedDuration`. See [`duration`].
 
 pub use rclap_derive::config;
+pub mod duration;
+/// Re-exported for `type = "duration", backend = "chrono"` fields (`rclap::chrono::TimeDelta`).
+#[cfg(feature = "chrono")]
+pub use chrono;
+/// Re-exported for `type = "duration", backend = "jiff"` fields (`rclap::jiff::SignedDuration`).
+#[cfg(feature = "jiff")]
+pub use jiff;
 /// Type generated for `type = "url"` fields (requires the `url` feature).
 #[cfg(feature = "url")]
 pub use url::Url;

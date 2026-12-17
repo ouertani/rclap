@@ -360,6 +360,7 @@ fn test_vec_defaults() {
     let map = config.iter_map();
     assert_eq!(map["no_strings"], "");
     assert_eq!(map["no_paths"], "");
+    assert_eq!(map["maybe_names"], "");
     assert_eq!(map["paths"], "/tmp,a/b");
 
     unsafe { std::env::set_var("PATHS", "x,y/z") };
@@ -369,4 +370,110 @@ fn test_vec_defaults() {
         config.unwrap().paths,
         vec![PathBuf::from("x"), PathBuf::from("y/z")]
     );
+}
+
+#[test]
+#[serial]
+fn test_duration_types() {
+    use clap::Parser;
+    use rclap::{chrono::TimeDelta, jiff::SignedDuration};
+    use std::time::Duration;
+    #[config("duration_types.toml")]
+    struct MyConfig;
+
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(config.timeout, Duration::from_secs(5));
+    assert_eq!(config.poll, Duration::from_secs(90));
+    assert_eq!(config.ttl, TimeDelta::hours(1));
+    assert_eq!(config.skew, TimeDelta::milliseconds(-250));
+    assert_eq!(config.grace, SignedDuration::from_mins(90));
+    assert_eq!(config.idle, None);
+    assert_eq!(
+        config.backoff,
+        vec![
+            Duration::from_millis(100),
+            Duration::from_secs(1),
+            Duration::from_secs(10)
+        ]
+    );
+    assert!(config.windows.is_empty());
+    assert_eq!(config.http.read_timeout, TimeDelta::seconds(30));
+
+    // iter_map writes the same syntax the parser reads.
+    let map = config.iter_map();
+    assert_eq!(map["timeout"], "5s");
+    assert_eq!(map["poll"], "1m30s");
+    assert_eq!(map["ttl"], "1h");
+    assert_eq!(map["skew"], "-250ms");
+    assert_eq!(map["grace"], "1h30m");
+    assert_eq!(map["idle"], "");
+    assert_eq!(map["backoff"], "100ms,1s,10s");
+    assert_eq!(map["windows"], "");
+    assert_eq!(config.retry_delays, None);
+    assert_eq!(map["retry_delays"], "");
+    let config = MyConfig::try_parse_from([
+        "app",
+        "--myconfig.retry_delays",
+        "1s",
+        "--myconfig.retry_delays",
+        "5s",
+    ])
+    .unwrap();
+    assert_eq!(
+        config.retry_delays,
+        Some(vec![Duration::from_secs(1), Duration::from_secs(5)])
+    );
+    assert_eq!(config.iter_map()["retry_delays"], "1s,5s");
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    let map = config.iter_map();
+    assert_eq!(map["http.read_timeout"], "30s");
+
+    // CLI and env values go through the same parser.
+    let config = MyConfig::try_parse_from(["app", "--myconfig.idle", "2h"]).unwrap();
+    assert_eq!(config.idle, Some(Duration::from_secs(7200)));
+    unsafe {
+        std::env::set_var("TIMEOUT", "750ms");
+        std::env::set_var("BACKOFF", "1s,2s");
+    }
+    let config = MyConfig::try_parse_from(["app"]);
+    unsafe {
+        std::env::remove_var("TIMEOUT");
+        std::env::remove_var("BACKOFF");
+    }
+    let config = config.unwrap();
+    assert_eq!(config.timeout, Duration::from_millis(750));
+    assert_eq!(
+        config.backoff,
+        vec![Duration::from_secs(1), Duration::from_secs(2)]
+    );
+
+    // Malformed values fail at parse time with the parser's message.
+    // (`--flag=value` so a leading `-` is read as a value, not a flag.)
+    for bad in ["5", "5x", "1.5s", "-1s"] {
+        let arg = format!("--myconfig.timeout={bad}");
+        let err = MyConfig::try_parse_from(["app", arg.as_str()]).unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::ValueValidation, "{bad}");
+    }
+    let err = MyConfig::try_parse_from(["app", "--myconfig.timeout", "5"]).unwrap_err();
+    assert!(err.to_string().contains("missing unit after `5`"), "{err}");
+    // Negative values are fine for signed backends.
+    let config = MyConfig::try_parse_from(["app", "--myconfig.ttl=-1m"]).unwrap();
+    assert_eq!(config.ttl, TimeDelta::minutes(-1));
+}
+
+#[test]
+fn test_duration_types_serde() {
+    // Every duration backend (and url) must implement the serde derives when rclap's `serde`
+    // feature is on, so a config containing them can derive Serialize/Deserialize.
+    fn assert_serde<T: serde::Serialize + for<'de> serde::Deserialize<'de>>() {}
+    #[config(
+        path = "duration_types.toml",
+        derives = [serde::Serialize, serde::Deserialize]
+    )]
+    struct MyConfig;
+    #[config(path = "url_types.toml", derives = [serde::Serialize, serde::Deserialize])]
+    struct UrlConfig;
+
+    assert_serde::<MyConfig>();
+    assert_serde::<UrlConfig>();
 }

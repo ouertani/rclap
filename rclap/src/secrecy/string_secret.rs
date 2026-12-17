@@ -62,6 +62,6 @@ impl<'de> serde::Deserialize<'de> for StringSecret {
         D: serde::Deserializer<'de>,
     {
         let s = String::deserialize(deserializer)?;
-        Ok(StringSecret::new(&s))
+        Ok(Self::new(&s))
     }
 }
