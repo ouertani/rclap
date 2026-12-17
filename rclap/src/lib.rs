@@ -157,6 +157,9 @@
 //! `type = "duration"` fields (`"5s"`, `"1h30m"`) are `std::time::Duration` by default; add
 //! `backend = "chrono"` or `backend = "jiff"` with the matching feature for `chrono::TimeDelta` or
 //! `jiff::SignedDuration`. See [`duration`].
+//!
+//! `type = "nonzero_u32"` (and the other `nonzero_<int>` types) generates `std::num::NonZeroU32`,
+//! so `0` is rejected at startup and a zero `default` fails the build.
 
 pub use rclap_derive::config;
 pub mod duration;

@@ -77,6 +77,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "num-traits",
+ "serde",
 ]
 
 [[package]]
@@ -555,7 +556,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rclap_core",
- "syn 2.0.119",
+ "syn 3.0.10",
  "url",
 ]
 
