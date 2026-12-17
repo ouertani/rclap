@@ -65,6 +65,6 @@ impl<'de, S: CloneableSecret + serde::Deserialize<'de>> serde::Deserialize<'de> 
         D: serde::Deserializer<'de>,
     {
         let s: S = S::deserialize(deserializer)?;
-        Ok(Secret::new(s))
+        Ok(Self::new(s))
     }
 }

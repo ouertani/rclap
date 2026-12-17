@@ -3,7 +3,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use rclap_core::{GenericSpec, Spec};
 
-use crate::{defaults, enums, url::check_url_feature};
+use crate::{defaults, duration, enums, url::check_url_feature};
 
 pub(crate) fn generate_single_struct(
     struct_ident: &proc_macro2::Ident,
@@ -32,6 +32,7 @@ pub(crate) fn generate_single_struct(
 
 fn generate_field(field: &Spec) -> TokenStream {
     check_url_feature(field);
+    duration::check_field(field);
     let field_name = syn::Ident::new(&field.name, proc_macro2::Span::call_site());
     let field_type: TokenStream = field.field_type.parse().expect("Invalid type in config");
 
@@ -47,6 +48,7 @@ fn generate_field(field: &Spec) -> TokenStream {
     arg_params.push(quote! { id = #id });
     match &field.variant {
         GenericSpec::VecSpec(f) => {
+            arg_params.extend(duration::value_parser(field));
             arg_params.extend(defaults::vec_default(field, f));
             if let Some(env) = &f.env {
                 arg_params.push(quote! { env = #env });
@@ -56,6 +58,7 @@ fn generate_field(field: &Spec) -> TokenStream {
             attributes.push(quote! { #[arg(#(#arg_params),*)] });
         }
         GenericSpec::FieldSpec(f) => {
+            arg_params.extend(duration::value_parser(field));
             arg_params.extend(defaults::scalar_default(field, f));
             if let Some(env) = &f.env {
                 arg_params.push(quote! { env = #env });

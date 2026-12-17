@@ -1,0 +1,12 @@
+timeout = { type = "duration", default = "5s", env = "TIMEOUT", doc = "Request timeout" }
+poll = { type = "duration", backend = "std", default = "1m30s" }
+ttl = { type = "duration", backend = "chrono", default = "1h" }
+skew = { type = "duration", backend = "chrono", default = "-250ms" }
+grace = { type = "duration", backend = "jiff", default = "1h 30m" }
+idle = { type = "duration", optional = true, env = "IDLE" }
+backoff = { type = "[duration]", default = ["100ms", "1s", "10s"], env = "BACKOFF" }
+windows = { type = "[duration]", backend = "jiff", default = [] }
+retry_delays = { type = "[duration]", optional = true }
+
+[http]
+read_timeout = { type = "duration", backend = "chrono", default = "30s" }

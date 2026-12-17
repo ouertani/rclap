@@ -15,6 +15,9 @@ proc-macro = true
 [features]
 # Enabled through `rclap/url`; validates `type = "url"` defaults at compile time.
 url = ["dep:url"]
+# Enabled through `rclap/chrono` / `rclap/jiff`; only switch the compile-time feature checks.
+chrono = []
+jiff = []
 
 [dependencies]
 proc-macro2 = "1.0"
@@ -25,4 +28,3 @@ url = { version = "2.5", optional = true }
 
 [lints]
 workspace = true
-
