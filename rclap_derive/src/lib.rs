@@ -1,7 +1,7 @@
 mod config_attr;
 use proc_macro2::{Literal, TokenStream};
 use quote::quote;
-use rclap_core::*;
+use rclap_core::{ConfigSpec, Spec, URL, GenericSpec, PATH_BUF, EnumField};
 use syn::parse_macro_input;
 
 use crate::config_attr::ConfigAttr;
@@ -15,7 +15,7 @@ pub fn config(
     let struct_name = &input_parsed.ident;
     let struct_def: String = quote! {#struct_name}.to_string().to_lowercase();
     let config_spec: ConfigSpec = ConfigSpec::from_file(&config_attr.full_path(), &struct_def)
-        .unwrap_or_else(|e| panic!("Failed to parse Toml config: {}", e));
+        .unwrap_or_else(|e| panic!("Failed to parse Toml config: {e}"));
 
     generate_struct(&config_spec, struct_name, &config_attr).into()
 }
@@ -134,7 +134,7 @@ fn generate_single_struct(
                     if let Some(default) = &f.default {
                         let default = default.as_array().unwrap();
                         if field.field_type == "Vec<String>"
-                            || field.field_type == format!("Vec<{}>", PATH_BUF)
+                            || field.field_type == format!("Vec<{PATH_BUF}>")
                         {
                             let default_strings: Vec<String> = default
                                 .iter()
@@ -168,9 +168,9 @@ fn generate_single_struct(
                                 })
                                 .collect();
                             let (min, max) = match field.field_type.as_str() {
-                                "Vec<i8>" => (i8::MIN as i64, i8::MAX as i64),
-                                "Vec<i16>" => (i16::MIN as i64, i16::MAX as i64),
-                                "Vec<i32>" => (i32::MIN as i64, i32::MAX as i64),
+                                "Vec<i8>" => (i64::from(i8::MIN), i64::from(i8::MAX)),
+                                "Vec<i16>" => (i64::from(i16::MIN), i64::from(i16::MAX)),
+                                "Vec<i32>" => (i64::from(i32::MIN), i64::from(i32::MAX)),
                                 _ => (i64::MIN, i64::MAX),
                             };
                             for v in &defaults {
@@ -222,9 +222,9 @@ fn generate_single_struct(
                                 })
                                 .collect();
                             let max: i64 = match field.field_type.as_str() {
-                                "Vec<u8>" => u8::MAX as i64,
-                                "Vec<u16>" => u16::MAX as i64,
-                                "Vec<u32>" => u32::MAX as i64,
+                                "Vec<u8>" => i64::from(u8::MAX),
+                                "Vec<u16>" => i64::from(u16::MAX),
+                                "Vec<u32>" => i64::from(u32::MAX),
                                 _ => i64::MAX,
                             };
                             for v in &defaults {
@@ -263,7 +263,7 @@ fn generate_single_struct(
                     if let Some(l) = &f.long_arg {
                         arg_params.push(quote! { long = #l });
                     } else {
-                        arg_params.push(quote! { long = #id })
+                        arg_params.push(quote! { long = #id });
                     }
                     if let Some(s) = &f.short_arg {
                         arg_params.push(quote! { short = #s });
@@ -298,7 +298,7 @@ fn generate_single_struct(
                     if let Some(l) = &f.long_arg {
                         arg_params.push(quote! { long = #l });
                     } else {
-                        arg_params.push(quote! { long = #id })
+                        arg_params.push(quote! { long = #id });
                     }
                     if let Some(s) = &f.short_arg {
                         arg_params.push(quote! { short = #s });
@@ -339,7 +339,7 @@ fn generate_single_struct(
                     if let Some(l) = &e.long_arg {
                         arg_params.push(quote! { long = #l });
                     } else {
-                        arg_params.push(quote! { long = #id })
+                        arg_params.push(quote! { long = #id });
                     }
                     if let Some(s) = &e.short_arg {
                         arg_params.push(quote! { short = #s });

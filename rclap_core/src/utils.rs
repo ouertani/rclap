@@ -90,7 +90,7 @@ pub(crate) struct RawField {
     pub is_native: bool,
     pub is_vec: bool,
 }
-/// Converts a TOML key to a PascalCase type name: `lag_tracker` -> `LagTracker`.
+/// Converts a TOML key to a `PascalCase` type name: `lag_tracker` -> `LagTracker`.
 /// Words are split on `_` and `-`; each word's first char is uppercased, the rest kept as-is.
 pub(crate) fn to_pascal_case(s: &str) -> String {
     s.split(['_', '-'])

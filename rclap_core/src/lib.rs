@@ -32,7 +32,7 @@ impl ConfigSpec {
     }
     fn load_toml_config(toml_content: &str, struct_name: &str) -> Self {
         let generic_config_spec: GenericConfigSpec = toml::from_str(toml_content)
-            .unwrap_or_else(|e| panic!("Failed to parse TOML config: {}", e));
+            .unwrap_or_else(|e| panic!("Failed to parse TOML config: {e}"));
         generic_config_spec
             .with_struct_name(struct_name.to_string())
             .into()
@@ -46,6 +46,7 @@ pub struct GenericConfigSpec {
     struct_name: Option<String>,
 }
 impl GenericConfigSpec {
+    #[must_use]
     pub fn with_struct_name(self, struct_name: String) -> Self {
         Self {
             fields: self.fields,
@@ -100,8 +101,7 @@ fn table_to_field_spec(
             settings.insert(key.clone(), value.clone());
         } else {
             let hint = suggest_field_key(key)
-                .map(|known| format!(" Did you mean `{known}`?"))
-                .unwrap_or_default();
+                .map_or_default(|known| format!(" Did you mean `{known}`?"));
             panic!(
                 "Unknown key `{key}` in field `{id}`.{hint} Valid keys: {}",
                 FIELD_KEYS.join(", ")
@@ -274,9 +274,7 @@ fn get_str_array(table: &toml::value::Table, key: &str, id: &str) -> Option<Vec<
         toml::Value::Array(items) => items
             .iter()
             .map(|item| {
-                item.as_str()
-                    .map(String::from)
-                    .unwrap_or_else(|| invalid(item))
+                item.as_str().map_or_else(|| invalid(item), String::from)
             })
             .collect(),
         other => invalid(other),

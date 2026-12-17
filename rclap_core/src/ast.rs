@@ -64,6 +64,7 @@ pub struct EnumField {
 impl EnumField {
     /// Rust identifier generated for an inline variant: `workload_identity` -> `WorkloadIdentity`.
     /// The TOML string itself stays the accepted CLI/env value.
+    #[must_use]
     pub fn variant_ident(variant: &str) -> String {
         crate::utils::to_pascal_case(variant)
     }
@@ -71,6 +72,7 @@ impl EnumField {
     /// Resolves a default value to the Rust variant identifier it refers to.
     /// Inline enums match it against `variants` (ignoring case unless `case_sensitive`);
     /// external enums (no `variants`) use the value verbatim, e.g. `r#type`.
+    #[must_use]
     pub fn default_ident(&self, value: &str) -> Option<String> {
         let value = value.trim();
         if self.variants.is_empty() {
@@ -97,6 +99,7 @@ pub struct VecField {
     pub optional: bool,
 }
 impl Spec {
+    #[must_use]
     pub fn new(
         toml_tag_name: String,
         id: String,

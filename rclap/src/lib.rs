@@ -118,7 +118,7 @@
 //!
 //! The `[database]` section generates a `Database` struct that can hold additional configuration.
 //!
-//! ## iter_map() Method
+//! ## `iter_map()` Method
 //!
 //! Convert all configuration fields into a `HashMap<String, String>` for easy iteration:
 //!
