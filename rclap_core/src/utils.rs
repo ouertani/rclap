@@ -1,13 +1,14 @@
-use crate::{PATH_BUF, URL};
+use crate::{CHRONO_DURATION, DURATION, JIFF_DURATION, PATH_BUF, URL};
 
-pub(crate) const NATIVE_TYPES: [&str; 19] = [
-    "int", "float", "bool", "string", "path", "url", "char", "i8", "i16", "i32", "i64", "u8",
-    "u16", "u32", "u64", "usize", "isize", "f32", "f64",
+pub(crate) const NATIVE_TYPES: [&str; 20] = [
+    "int", "float", "bool", "string", "path", "url", "duration", "char", "i8", "i16", "i32", "i64",
+    "u8", "u16", "u32", "u64", "usize", "isize", "f32", "f64",
 ];
 fn is_native_type(ty: &str) -> bool {
     NATIVE_TYPES.contains(&ty.to_lowercase().as_str())
         || ty == PATH_BUF
         || ty == URL
+        || [DURATION, CHRONO_DURATION, JIFF_DURATION].contains(&ty)
         || ty == "String"
 }
 fn to_type(ty: &str) -> String {
@@ -19,6 +20,7 @@ fn to_type(ty: &str) -> String {
         "string" => "String".to_string(),
         "path" => PATH_BUF.to_string(),
         "url" => URL.to_string(),
+        "duration" => DURATION.to_string(),
         "char" => "char".to_string(),
         "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "usize" | "isize" | "f32"
         | "f64" => ty_lower,
@@ -106,7 +108,7 @@ pub(crate) fn to_pascal_case(s: &str) -> String {
 }
 
 /// Keys accepted in a field definition. Any other key must hold a sub-table (a nested field).
-pub(crate) const FIELD_KEYS: [&str; 11] = [
+pub(crate) const FIELD_KEYS: [&str; 12] = [
     "type",
     "default",
     "doc",
@@ -118,6 +120,7 @@ pub(crate) const FIELD_KEYS: [&str; 11] = [
     "enum",
     "variants",
     "case_sensitive",
+    "backend",
 ];
 
 /// Returns the known field key closest to `key`, if it is within a small edit distance.
