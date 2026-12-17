@@ -556,7 +556,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rclap_core",
- "syn 2.0.119",
+ "syn 3.0.10",
  "url",
 ]
 

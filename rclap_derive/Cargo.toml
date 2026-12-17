@@ -23,7 +23,7 @@ jiff = []
 proc-macro2 = "1.0"
 quote = "1.0"
 rclap_core = { path = "../rclap_core", version = "3.4.0" }
-syn = { version = "2.0", features = ["full"] }
+syn = { version = "3.0", features = ["full"] }
 url = { version = "2.5", optional = true }
 
 [lints]
