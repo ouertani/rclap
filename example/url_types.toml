@@ -1,0 +1,6 @@
+endpoint = { type = "url", default = "http://localhost:4317", env = "OTLP_ENDPOINT", doc = "OTLP endpoint" }
+jwks_url = { type = "url", optional = true, env = "JWKS_URL" }
+mirrors = { type = "[url]", default = ["https://a.example.com", "https://b.example.com/x"] }
+
+[schema_registry]
+url = { type = "url", default = "http://registry:8081" }

@@ -84,6 +84,28 @@ fn generate_struct(
     }
 }
 
+/// Rejects an unparsable `url` default at compile time instead of at the first `parse()`.
+#[cfg(feature = "url")]
+fn check_url_default(value: &str, field: &str) {
+    if let Err(e) = url::Url::parse(value) {
+        panic!("Invalid url default `{value}` in field `{field}`: {e}");
+    }
+}
+#[cfg(not(feature = "url"))]
+fn check_url_default(_value: &str, _field: &str) {}
+
+/// `rclap::Url` only exists with the `url` feature; fail with a clear message instead of an
+/// unresolved-path error in the generated code.
+fn check_url_feature(field: &Spec) {
+    let is_url = field.field_type == URL || field.field_type == format!("Vec<{URL}>");
+    assert!(
+        !is_url || cfg!(feature = "url"),
+        "Field `{}` has type `url`, which requires the `url` feature: \
+         rclap = {{ version = \"...\", features = [\"url\"] }}",
+        field.id
+    );
+}
+
 fn generate_single_struct(
     struct_ident: &proc_macro2::Ident,
     fields: &[Spec],
@@ -92,6 +114,7 @@ fn generate_single_struct(
     let field_definitions: Vec<TokenStream> = fields
         .iter()
         .map(|field| {
+            check_url_feature(field);
             let field_name = syn::Ident::new(&field.name, proc_macro2::Span::call_site());
             let field_type: TokenStream = field.field_type.parse().expect("Invalid type in config");
 
@@ -217,6 +240,18 @@ fn generate_single_struct(
                                 quote! { #lit }
                             });
                             arg_params.push(quote! { default_values_t = [#(#default_tokens),*] });
+                        } else if field.field_type == format!("Vec<{URL}>") {
+                            let defaults: Vec<&str> = default
+                                .iter()
+                                .map(|v| {
+                                    let v = v.as_str().unwrap_or_else(|| {
+                                        panic!("Invalid url default for `{}`", field.id)
+                                    });
+                                    check_url_default(v, &field.id);
+                                    v
+                                })
+                                .collect();
+                            arg_params.push(quote! { default_values = [#(#defaults),*] });
                         } else {
                             panic!("Unsupported Vec default type");
                         }
@@ -238,8 +273,12 @@ fn generate_single_struct(
                 }
                 GenericSpec::FieldSpec(f) => {
                     if let Some(default) = &f.default {
+                        if field.field_type == URL {
+                            check_url_default(default, &field.id);
+                        }
                         if field.field_type == "String"
                             || field.field_type == PATH_BUF
+                            || field.field_type == URL
                             || is_optional
                             || field.secret
                         {

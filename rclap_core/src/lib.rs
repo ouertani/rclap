@@ -11,6 +11,8 @@ use crate::{
 use serde::Deserialize;
 
 pub const PATH_BUF: &str = "std::path::PathBuf";
+/// `type = "url"` maps to the `url::Url` re-exported by the `rclap` facade crate.
+pub const URL: &str = "rclap::Url";
 #[derive(serde::Deserialize, Debug)]
 pub struct ConfigSpec {
     pub fields: Vec<Spec>,
@@ -754,6 +756,8 @@ ext = { enum = "crate::Keyword", default = "r#type" }
             ("isize", "isize"),
             ("f32", "f32"),
             ("f64", "f64"),
+            ("url", "rclap::Url"),
+            ("Url", "rclap::Url"),
         ];
         for (input, expected) in cases {
             let mut table = Map::new();
@@ -769,6 +773,7 @@ ext = { enum = "crate::Keyword", default = "r#type" }
             ("[f32]", "Vec<f32>"),
             ("[int]", "Vec<i64>"),
             ("[float]", "Vec<f64>"),
+            ("[url]", "Vec<rclap::Url>"),
         ];
         for (input, expected) in vec_cases {
             let mut table = Map::new();

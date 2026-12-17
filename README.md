@@ -253,7 +253,7 @@ pub struct MyConfig {
 
 | Setting   | Description    |
 |-----------|----------------|
-| **type**  | Data type: `int` (=`i64`), `float` (=`f64`), `bool`, `string`, `path`, `char`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `isize`, `f32`, `f64`, `[T]` for arrays (e.g., `[int]`, `[i32]`, `[char]`) |
+| **type**  | Data type: `int` (=`i64`), `float` (=`f64`), `bool`, `string`, `path`, `url` (=`rclap::Url`), `char`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `isize`, `f32`, `f64`, `[T]` for arrays (e.g., `[int]`, `[i32]`, `[char]`, `[url]`) |
 | **env**   | Environment variable name for runtime override |
 | **default** | Default value if neither env nor command line argument is set |
 | **doc**   | Documentation string displayed in help messages |
@@ -269,6 +269,18 @@ The configuration is checked at compile time. A misspelled or unknown key, a val
 ```text
 Unknown key `defualt` in field `myconfig.port`. Did you mean `default`? Valid keys: type, default, doc, env, optional, long, short, secret, enum, variants, case_sensitive
 ```
+
+### URL fields
+
+`type = "url"` parses the value into `rclap::Url` (a re-export of [`url::Url`](https://docs.rs/url)), so a malformed URL from the command line or an environment variable fails at startup with a clap error instead of at first use. The `default` is validated at compile time.
+
+```toml
+endpoint = { type = "url", default = "http://localhost:4317", env = "OTLP_ENDPOINT" }
+jwks_url = { type = "url", optional = true, env = "JWKS_URL" }
+mirrors = { type = "[url]", default = ["https://a.example.com", "https://b.example.com"] }
+```
+
+`iter_map()` reports the normalized form (`http://localhost:4317/`). URL fields require the `url` feature (`rclap = { version = "...", features = ["url"] }`); without it, a `type = "url"` field fails the build with a message saying so.
 
 ---
 
@@ -350,6 +362,7 @@ clap = { version = "4.5", features = ["env", "derive"] }
 ```toml
 [dependencies]
 rclap = { version = "1.0", features = ["secrecy"] }  # Enable secret wrapper types
+rclap = { version = "1.0", features = ["url"] }      # Enable `type = "url"` fields
 
 [dev-dependencies]
 clap = { version = "4.5", features = ["env", "derive"] }
