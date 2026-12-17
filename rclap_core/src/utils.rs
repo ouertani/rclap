@@ -1,4 +1,7 @@
-use crate::{CHRONO_DURATION, DURATION, JIFF_DURATION, PATH_BUF, URL};
+use crate::{
+    CHRONO_DURATION, DURATION, JIFF_DURATION, NONZERO_INTS, NONZERO_PREFIX, PATH_BUF, URL,
+    nonzero_int,
+};
 
 pub(crate) const NATIVE_TYPES: [&str; 20] = [
     "int", "float", "bool", "string", "path", "url", "duration", "char", "i8", "i16", "i32", "i64",
@@ -9,10 +12,22 @@ fn is_native_type(ty: &str) -> bool {
         || ty == PATH_BUF
         || ty == URL
         || [DURATION, CHRONO_DURATION, JIFF_DURATION].contains(&ty)
+        || nonzero_int(&to_type(ty)).is_some()
         || ty == "String"
 }
 fn to_type(ty: &str) -> String {
     let ty_lower = ty.to_lowercase();
+    if let Some(int) = ty_lower.strip_prefix("nonzero_") {
+        assert!(
+            NONZERO_INTS.contains(&int),
+            "Invalid type `{ty}`: non-zero types exist for {}",
+            NONZERO_INTS.map(|i| format!("nonzero_{i}")).join(", ")
+        );
+        // `u32` -> `NonZeroU32`, `usize` -> `NonZeroUsize`.
+        let mut chars = int.chars();
+        let first = chars.next().unwrap().to_ascii_uppercase();
+        return format!("{NONZERO_PREFIX}{first}{}", chars.as_str());
+    }
     match ty_lower.as_str() {
         "int" => "i64".to_string(),
         "float" => "f64".to_string(),
