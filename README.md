@@ -404,7 +404,7 @@ clap = { version = "4.5", features = ["env", "derive"] }
 [dependencies]
 # `secrecy`: secret wrapper types; `url`: `type = "url"` fields;
 # `chrono` / `jiff`: `type = "duration"` fields with `backend = "chrono"` / `"jiff"`
-rclap = { version = "1.0", features = ["secrecy", "url", "chrono", "jiff"] }
+rclap = { version = "2.0", features = ["secrecy", "url", "chrono", "jiff"] }
 
 [dev-dependencies]
 clap = { version = "4.5", features = ["env", "derive"] }
