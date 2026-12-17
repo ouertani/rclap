@@ -41,8 +41,10 @@ impl ConfigSpec {
 
 #[derive(Debug, Deserialize)]
 pub struct GenericConfigSpec {
+    /// Field tables in file order (`toml` is built with `preserve_order`), so the generated
+    /// struct, `--help` and serde field order follow the TOML file and are reproducible.
     #[serde(flatten)]
-    pub fields: HashMap<String, toml::Value>,
+    pub fields: toml::Table,
     struct_name: Option<String>,
 }
 impl GenericConfigSpec {
@@ -778,6 +780,28 @@ ext = { enum = "crate::Keyword", default = "r#type" }
             assert_eq!(field.type_name, expected, "input: {input}");
             assert!(field.is_vec, "input: {input}");
         }
+    }
+
+    #[test]
+    fn test_fields_keep_file_order() {
+        // Deliberately not alphabetical, at the top level and inside sections.
+        let config_spec = ConfigSpec::load_toml_config(
+            r#"
+zeta = { type = "int", default = "1" }
+alpha = { default = "a" }
+mid = { type = "bool", default = "true" }
+
+[server]
+port = { type = "u16", default = "80" }
+host = { default = "localhost" }
+"#,
+            "",
+        );
+        let names: Vec<&str> = config_spec.fields.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["zeta", "alpha", "mid", "server"]);
+        let server = config_spec.fields[3].as_subtype_spec();
+        let names: Vec<&str> = server.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["port", "host"]);
     }
 
     #[test]
