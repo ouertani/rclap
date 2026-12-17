@@ -282,3 +282,91 @@ fn test_snake_case_enum_variants() {
         AuthMode::WorkloadIdentity
     );
 }
+
+#[test]
+#[serial]
+fn test_url_types() {
+    use clap::Parser;
+    use rclap::Url;
+    #[config("url_types.toml")]
+    struct MyConfig;
+
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert_eq!(
+        config.endpoint,
+        Url::parse("http://localhost:4317").unwrap()
+    );
+    assert_eq!(config.endpoint.port(), Some(4317));
+    assert_eq!(config.jwks_url, None);
+    assert_eq!(
+        config.mirrors,
+        vec![
+            Url::parse("https://a.example.com").unwrap(),
+            Url::parse("https://b.example.com/x").unwrap(),
+        ]
+    );
+    assert_eq!(config.schema_registry.url.host_str(), Some("registry"));
+    assert!(config.no_mirrors.is_empty());
+
+    // iter_map uses the normalized URL string.
+    let map = config.iter_map();
+    assert_eq!(map["endpoint"], "http://localhost:4317/");
+    assert_eq!(map["jwks_url"], "");
+    assert_eq!(
+        map["mirrors"],
+        "https://a.example.com/,https://b.example.com/x"
+    );
+    assert_eq!(map["schema_registry.url"], "http://registry:8081/");
+
+    // CLI and env values are parsed into Url.
+    let config = MyConfig::try_parse_from([
+        "app",
+        "--myconfig.jwks_url",
+        "https://auth.example.com/.well-known/jwks.json",
+    ])
+    .unwrap();
+    assert_eq!(config.jwks_url.unwrap().path(), "/.well-known/jwks.json");
+    unsafe { std::env::set_var("OTLP_ENDPOINT", "https://collector:4318") };
+    let config = MyConfig::try_parse_from(["app"]);
+    unsafe { std::env::remove_var("OTLP_ENDPOINT") };
+    assert_eq!(config.unwrap().endpoint.scheme(), "https");
+
+    // Malformed values fail at parse time instead of at first use.
+    let err = MyConfig::try_parse_from(["app", "--myconfig.endpoint", "not a url"]).unwrap_err();
+    assert_eq!(err.kind(), clap::error::ErrorKind::ValueValidation);
+    unsafe { std::env::set_var("OTLP_ENDPOINT", "   ") };
+    let config = MyConfig::try_parse_from(["app"]);
+    unsafe { std::env::remove_var("OTLP_ENDPOINT") };
+    assert!(config.is_err());
+}
+
+#[test]
+#[serial]
+fn test_vec_defaults() {
+    use clap::Parser;
+    #[config("vec_defaults.toml")]
+    struct MyConfig;
+
+    // Empty array defaults compile and yield empty vecs.
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert!(config.no_strings.is_empty());
+    assert!(config.no_ints.is_empty());
+    assert!(config.no_paths.is_empty());
+    assert_eq!(
+        config.paths,
+        vec![PathBuf::from("/tmp"), PathBuf::from("a/b")]
+    );
+
+    let map = config.iter_map();
+    assert_eq!(map["no_strings"], "");
+    assert_eq!(map["no_paths"], "");
+    assert_eq!(map["paths"], "/tmp,a/b");
+
+    unsafe { std::env::set_var("PATHS", "x,y/z") };
+    let config = MyConfig::try_parse_from(["app"]);
+    unsafe { std::env::remove_var("PATHS") };
+    assert_eq!(
+        config.unwrap().paths,
+        vec![PathBuf::from("x"), PathBuf::from("y/z")]
+    );
+}

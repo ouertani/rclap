@@ -68,6 +68,6 @@ impl<'de, S: serde::Deserialize<'de>> serde::Deserialize<'de> for Secret<S> {
         D: serde::Deserializer<'de>,
     {
         let s: S = S::deserialize(deserializer)?;
-        Ok(Secret::new(s))
+        Ok(Self::new(s))
     }
 }

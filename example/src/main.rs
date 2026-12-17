@@ -9,13 +9,13 @@ struct MyConfigWithSecret;
 
 fn main() {
     let config = MyConfig::parse();
-    println!("Config: {:#?}", config);
+    println!("Config: {config:#?}");
     let map = config.s.iter_map();
     for (key, value) in &map {
-        println!("Key: {}, Value: {}", key, value);
+        println!("Key: {key}, Value: {value}");
     }
     let secret_config = MyConfigWithSecret::parse();
-    println!("Secret Config: {:#?}", secret_config);
+    println!("Secret Config: {secret_config:#?}");
     println!(
         "Secret Config: {:#?} >>> {:#?}",
         secret_config.pwd,

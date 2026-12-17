@@ -1,7 +1,7 @@
 mod config_attr;
 use proc_macro2::{Literal, TokenStream};
 use quote::quote;
-use rclap_core::*;
+use rclap_core::{ConfigSpec, EnumField, GenericSpec, PATH_BUF, Spec, URL};
 use syn::parse_macro_input;
 
 use crate::config_attr::ConfigAttr;
@@ -15,7 +15,7 @@ pub fn config(
     let struct_name = &input_parsed.ident;
     let struct_def: String = quote! {#struct_name}.to_string().to_lowercase();
     let config_spec: ConfigSpec = ConfigSpec::from_file(&config_attr.full_path(), &struct_def)
-        .unwrap_or_else(|e| panic!("Failed to parse Toml config: {}", e));
+        .unwrap_or_else(|e| panic!("Failed to parse Toml config: {e}"));
 
     generate_struct(&config_spec, struct_name, &config_attr).into()
 }
@@ -84,6 +84,28 @@ fn generate_struct(
     }
 }
 
+/// Rejects an unparsable `url` default at compile time instead of at the first `parse()`.
+#[cfg(feature = "url")]
+fn check_url_default(value: &str, field: &str) {
+    if let Err(e) = url::Url::parse(value) {
+        panic!("Invalid url default `{value}` in field `{field}`: {e}");
+    }
+}
+#[cfg(not(feature = "url"))]
+fn check_url_default(_value: &str, _field: &str) {}
+
+/// `rclap::Url` only exists with the `url` feature; fail with a clear message instead of an
+/// unresolved-path error in the generated code.
+fn check_url_feature(field: &Spec) {
+    let is_url = field.field_type == URL || field.field_type == format!("Vec<{URL}>");
+    assert!(
+        !is_url || cfg!(feature = "url"),
+        "Field `{}` has type `url`, which requires the `url` feature: \
+         rclap = {{ version = \"...\", features = [\"url\"] }}",
+        field.id
+    );
+}
+
 fn generate_single_struct(
     struct_ident: &proc_macro2::Ident,
     fields: &[Spec],
@@ -92,6 +114,7 @@ fn generate_single_struct(
     let field_definitions: Vec<TokenStream> = fields
         .iter()
         .map(|field| {
+            check_url_feature(field);
             let field_name = syn::Ident::new(&field.name, proc_macro2::Span::call_site());
             let field_type: TokenStream = field.field_type.parse().expect("Invalid type in config");
 
@@ -110,9 +133,11 @@ fn generate_single_struct(
                 GenericSpec::VecSpec(f) => {
                     if let Some(default) = &f.default {
                         let default = default.as_array().unwrap();
-                        if field.field_type == "Vec<String>"
-                            || field.field_type == format!("Vec<{}>", PATH_BUF)
-                        {
+                        if default.is_empty() {
+                            // `default_values = []` (or `default_values_t = []`) leaves the
+                            // element type uninferable, so give clap a typed empty iterator.
+                            arg_params.push(quote! { default_values = std::iter::empty::<&str>() });
+                        } else if field.field_type == "Vec<String>" {
                             let default_strings: Vec<String> = default
                                 .iter()
                                 .map(|v| v.as_str().unwrap().to_string())
@@ -145,9 +170,9 @@ fn generate_single_struct(
                                 })
                                 .collect();
                             let (min, max) = match field.field_type.as_str() {
-                                "Vec<i8>" => (i8::MIN as i64, i8::MAX as i64),
-                                "Vec<i16>" => (i16::MIN as i64, i16::MAX as i64),
-                                "Vec<i32>" => (i32::MIN as i64, i32::MAX as i64),
+                                "Vec<i8>" => (i64::from(i8::MIN), i64::from(i8::MAX)),
+                                "Vec<i16>" => (i64::from(i16::MIN), i64::from(i16::MAX)),
+                                "Vec<i32>" => (i64::from(i32::MIN), i64::from(i32::MAX)),
                                 _ => (i64::MIN, i64::MAX),
                             };
                             for v in &defaults {
@@ -199,9 +224,9 @@ fn generate_single_struct(
                                 })
                                 .collect();
                             let max: i64 = match field.field_type.as_str() {
-                                "Vec<u8>" => u8::MAX as i64,
-                                "Vec<u16>" => u16::MAX as i64,
-                                "Vec<u32>" => u32::MAX as i64,
+                                "Vec<u8>" => i64::from(u8::MAX),
+                                "Vec<u16>" => i64::from(u16::MAX),
+                                "Vec<u32>" => i64::from(u32::MAX),
                                 _ => i64::MAX,
                             };
                             for v in &defaults {
@@ -217,6 +242,28 @@ fn generate_single_struct(
                                 quote! { #lit }
                             });
                             arg_params.push(quote! { default_values_t = [#(#default_tokens),*] });
+                        } else if field.field_type == format!("Vec<{URL}>") {
+                            let defaults: Vec<&str> = default
+                                .iter()
+                                .map(|v| {
+                                    let v = v.as_str().unwrap_or_else(|| {
+                                        panic!("Invalid url default for `{}`", field.id)
+                                    });
+                                    check_url_default(v, &field.id);
+                                    v
+                                })
+                                .collect();
+                            arg_params.push(quote! { default_values = [#(#defaults),*] });
+                        } else if field.field_type == format!("Vec<{PATH_BUF}>") {
+                            let defaults: Vec<&str> = default
+                                .iter()
+                                .map(|v| {
+                                    v.as_str().unwrap_or_else(|| {
+                                        panic!("Invalid path default for `{}`", field.id)
+                                    })
+                                })
+                                .collect();
+                            arg_params.push(quote! { default_values = [#(#defaults),*] });
                         } else {
                             panic!("Unsupported Vec default type");
                         }
@@ -228,7 +275,7 @@ fn generate_single_struct(
                     if let Some(l) = &f.long_arg {
                         arg_params.push(quote! { long = #l });
                     } else {
-                        arg_params.push(quote! { long = #id })
+                        arg_params.push(quote! { long = #id });
                     }
                     if let Some(s) = &f.short_arg {
                         arg_params.push(quote! { short = #s });
@@ -238,8 +285,12 @@ fn generate_single_struct(
                 }
                 GenericSpec::FieldSpec(f) => {
                     if let Some(default) = &f.default {
+                        if field.field_type == URL {
+                            check_url_default(default, &field.id);
+                        }
                         if field.field_type == "String"
                             || field.field_type == PATH_BUF
+                            || field.field_type == URL
                             || is_optional
                             || field.secret
                         {
@@ -259,7 +310,7 @@ fn generate_single_struct(
                     if let Some(l) = &f.long_arg {
                         arg_params.push(quote! { long = #l });
                     } else {
-                        arg_params.push(quote! { long = #id })
+                        arg_params.push(quote! { long = #id });
                     }
                     if let Some(s) = &f.short_arg {
                         arg_params.push(quote! { short = #s });
@@ -300,7 +351,7 @@ fn generate_single_struct(
                     if let Some(l) = &e.long_arg {
                         arg_params.push(quote! { long = #l });
                     } else {
-                        arg_params.push(quote! { long = #id })
+                        arg_params.push(quote! { long = #id });
                     }
                     if let Some(s) = &e.short_arg {
                         arg_params.push(quote! { short = #s });
@@ -483,12 +534,18 @@ fn generate_iter_map_impl(struct_ident: &proc_macro2::Ident, fields: &[Spec]) ->
                 }
                 // Vec fields: join with comma
                 GenericSpec::VecSpec(_) => {
+                    // `PathBuf` has no `Display`; go through `Path::display`.
+                    let item = if field.field_type == format!("Vec<{PATH_BUF}>") {
+                        quote! { v.display().to_string() }
+                    } else {
+                        quote! { v.to_string() }
+                    };
                     quote! {
                         map.insert(
                             #key.to_string(),
                             self.#field_name
                                 .iter()
-                                .map(|v| v.to_string())
+                                .map(|v| #item)
                                 .collect::<Vec<_>>()
                                 .join(","),
                         );

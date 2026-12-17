@@ -50,7 +50,12 @@
 //! boolean = { type = "bool", default = "true" }
 //! string_text = { type = "string", default = "hello" }
 //! path_value = { type = "path", default = "." }
+//! endpoint = { type = "url", default = "http://localhost:4317" }
 //! ```
+//!
+//! With the `url` feature, `url` fields are parsed into `Url` (re-exported from the `url` crate), so a malformed value
+//! from the command line or environment fails at startup, and a malformed `default` fails at
+//! compile time.
 //!
 //! Environment variables can override any default value at runtime.
 //!
@@ -113,7 +118,7 @@
 //!
 //! The `[database]` section generates a `Database` struct that can hold additional configuration.
 //!
-//! ## iter_map() Method
+//! ## `iter_map()` Method
 //!
 //! Convert all configuration fields into a `HashMap<String, String>` for easy iteration:
 //!
@@ -145,8 +150,14 @@
 //! # Feature Flags
 //!
 //! Enable the `secrecy` feature to access secure wrapper types for passwords, tokens, and API keys.
+//!
+//! Enable the `url` feature to use `type = "url"` fields (parsed into `Url`, a re-export of
+//! `url::Url`).
 
 pub use rclap_derive::config;
+/// Type generated for `type = "url"` fields (requires the `url` feature).
+#[cfg(feature = "url")]
+pub use url::Url;
 #[cfg(feature = "secrecy")]
 pub mod secrecy;
 #[cfg(feature = "secrecy")]

@@ -12,12 +12,14 @@ repository = "https://github.com/ouertani/rclap"
 
 [features]
 secrecy = ["dep:secrecy"]
-serde = ["dep:serde"]
+serde = ["dep:serde", "url?/serde"]
+url = ["dep:url", "rclap_derive/url"]
 
 [dependencies]
 rclap_derive = { path = "../rclap_derive", version = "1.7.0" }
 secrecy = { version = "0.10", optional = true }
 serde = { version = "1.0", optional = true }
+url = { version = "2.5", optional = true }
 
 [lints]
 workspace = true

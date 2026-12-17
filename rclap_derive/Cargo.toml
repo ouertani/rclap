@@ -12,12 +12,16 @@ readme = "../README.md"
 [lib]
 proc-macro = true
 
+[features]
+# Enabled through `rclap/url`; validates `type = "url"` defaults at compile time.
+url = ["dep:url"]
+
 [dependencies]
-clap = { version = "4.6", features = ["env", "derive"] }
 proc-macro2 = "1.0"
 quote = "1.0"
 rclap_core = { path = "../rclap_core", version = "3.3.0" }
 syn = { version = "2.0", features = ["full"] }
+url = { version = "2.5", optional = true }
 
 [lints]
 workspace = true
