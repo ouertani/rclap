@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0](https://github.com/ouertani/rclap/compare/rclap-v1.8.0...rclap-v1.9.0) - 2026-12-17
+
+### Added
+
+- support type = "nonzero_<int>" fields as std::num::NonZero* types ([#66](https://github.com/ouertani/rclap/pull/66))
+- support type = "duration" fields with std/chrono/jiff backends ([#64](https://github.com/ouertani/rclap/pull/64))
+
 ## [1.8.0](https://github.com/ouertani/rclap/compare/rclap-v1.7.0...rclap-v1.8.0) - 2026-12-17
 
 ### Added

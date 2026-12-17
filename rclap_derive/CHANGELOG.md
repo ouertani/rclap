@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.8.0...rclap_derive-v1.9.0) - 2026-12-17
+
+### Added
+
+- support type = "nonzero_<int>" fields as std::num::NonZero* types ([#66](https://github.com/ouertani/rclap/pull/66))
+- support type = "duration" fields with std/chrono/jiff backends ([#64](https://github.com/ouertani/rclap/pull/64))
+- preserve TOML field order in generated configs; split rclap_derive into modules ([#58](https://github.com/ouertani/rclap/pull/58))
+
+### Other
+
+- *(deps)* bump syn from 2.0.119 to 3.0.10 ([#62](https://github.com/ouertani/rclap/pull/62))
+- add cargo-make task flow (lint/fix/tests) with taplo and typos configs ([#65](https://github.com/ouertani/rclap/pull/65))
+
 ## [1.8.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.7.0...rclap_derive-v1.8.0) - 2026-12-17
 
 ### Added
