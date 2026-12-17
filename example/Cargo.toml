@@ -14,7 +14,7 @@ secrecy = ["rclap/secrecy"]
 
 [dependencies]
 clap = { version = "4.6", features = ["env", "derive"] }
-rclap = { path = "../rclap", features = ["url"] }
+rclap = { path = "../rclap", features = ["url", "chrono", "jiff"] }
 
 serde = { version = "1.0", features = ["derive"] }
 

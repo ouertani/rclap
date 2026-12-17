@@ -253,13 +253,14 @@ pub struct MyConfig {
 
 | Setting   | Description    |
 |-----------|----------------|
-| **type**  | Data type: `int` (=`i64`), `float` (=`f64`), `bool`, `string`, `path`, `url` (=`rclap::Url`), `char`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `isize`, `f32`, `f64`, `[T]` for arrays (e.g., `[int]`, `[i32]`, `[char]`, `[url]`) |
+| **type**  | Data type: `int` (=`i64`), `float` (=`f64`), `bool`, `string`, `path`, `url` (=`rclap::Url`), `duration` (see below), `char`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `usize`, `isize`, `f32`, `f64`, `[T]` for arrays (e.g., `[int]`, `[i32]`, `[char]`, `[url]`, `[duration]`) |
 | **env**   | Environment variable name for runtime override |
 | **default** | Default value if neither env nor command line argument is set |
 | **doc**   | Documentation string displayed in help messages |
 | **enum**  | Enum type name: inline (used with `variants`) or external path (e.g. `crate::LogLevel`); `[Name]` for an array of enums |
 | **variants** | Array of accepted values for inline enum definitions; Rust variants are their UpperCamelCase form (`workload_identity` → `WorkloadIdentity`) |
 | **case_sensitive** | Enum fields only: set to `false` to match values ignoring case (default `true`) |
+| **backend** | Duration fields only: `std` (default), `chrono` or `jiff` |
 | **optional** | Marks field as optional; value may be absent from config |
 | **long**  | Long flag name (same as clap); if not specified, the id value is used |
 | **short** | Short flag character (same as clap); must be exactly one character |
@@ -267,7 +268,7 @@ pub struct MyConfig {
 The configuration is checked at compile time. A misspelled or unknown key, a value of the wrong type (e.g. `default = 8080` instead of `default = "8080"`, or `optional = "true"` instead of `optional = true`), a multi-character `short`, or a top-level entry that is not a field table fails the build with a message naming the field:
 
 ```text
-Unknown key `defualt` in field `myconfig.port`. Did you mean `default`? Valid keys: type, default, doc, env, optional, long, short, secret, enum, variants, case_sensitive
+Unknown key `defualt` in field `myconfig.port`. Did you mean `default`? Valid keys: type, default, doc, env, optional, long, short, secret, enum, variants, case_sensitive, backend
 ```
 
 ### URL fields
@@ -281,6 +282,28 @@ mirrors = { type = "[url]", default = ["https://a.example.com", "https://b.examp
 ```
 
 `iter_map()` reports the normalized form (`http://localhost:4317/`). URL fields require the `url` feature (`rclap = { version = "...", features = ["url"] }`); without it, a `type = "url"` field fails the build with a message saying so.
+
+### Duration fields
+
+`type = "duration"` takes human-readable values such as `"5s"`, `"250ms"`, `"1h30m"` or `"1h 30m"` (units `ns`, `us`/`µs`, `ms`, `s`, `m`, `h`, `d`; a bare `"0"` is allowed). `backend` picks the Rust type:
+
+| `backend`       | Rust type                                         | Feature  |
+|-----------------|---------------------------------------------------|----------|
+| `std` (default) | `std::time::Duration`                             | —        |
+| `chrono`        | `chrono::TimeDelta` (as `rclap::chrono::TimeDelta`)     | `chrono` |
+| `jiff`          | `jiff::SignedDuration` (as `rclap::jiff::SignedDuration`) | `jiff`   |
+
+```toml
+timeout = { type = "duration", default = "5s", env = "TIMEOUT" }
+ttl     = { type = "duration", backend = "chrono", default = "1h" }
+grace   = { type = "duration", backend = "jiff", default = "-250ms" }
+backoff = { type = "[duration]", default = ["100ms", "1s", "10s"] }
+```
+
+- All backends accept the same syntax. A malformed value from the command line or the environment fails at startup, and a malformed `default` fails the build.
+- `std` durations cannot be negative. `chrono` and `jiff` accept a leading `-`; on the command line pass it as `--flag=-1s`, because clap reads a separate `-1s` as another flag.
+- `iter_map()` writes values back in the same syntax (`5s`, `1h30m`), so they can be parsed again. The functions are public in `rclap::duration` (`parse_std`, `format_std`, …).
+- Using `backend = "chrono"` or `"jiff"` without the matching feature fails the build with a message naming the feature. `secret = true` is not supported on durations.
 
 ---
 
@@ -361,8 +384,9 @@ clap = { version = "4.5", features = ["env", "derive"] }
 
 ```toml
 [dependencies]
-# `secrecy`: secret wrapper types; `url`: `type = "url"` fields
-rclap = { version = "1.0", features = ["secrecy", "url"] }
+# `secrecy`: secret wrapper types; `url`: `type = "url"` fields;
+# `chrono` / `jiff`: `type = "duration"` fields with `backend = "chrono"` / `"jiff"`
+rclap = { version = "1.0", features = ["secrecy", "url", "chrono", "jiff"] }
 
 [dev-dependencies]
 clap = { version = "4.5", features = ["env", "derive"] }

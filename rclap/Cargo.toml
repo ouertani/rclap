@@ -12,10 +12,15 @@ repository = "https://github.com/ouertani/rclap"
 
 [features]
 secrecy = ["dep:secrecy"]
-serde = ["dep:serde", "url?/serde"]
+serde = ["dep:serde", "url?/serde", "jiff?/serde"]
 url = ["dep:url", "rclap_derive/url"]
+chrono = ["dep:chrono", "rclap_derive/chrono"]
+jiff = ["dep:jiff", "rclap_derive/jiff"]
 
 [dependencies]
+chrono = { version = "0.4.46", default-features = false, optional = true }
+jiff = { version = "1.1.1", default-features = false, optional = true }
+rclap_core = { version = "3.4.0", path = "../rclap_core" }
 rclap_derive = { path = "../rclap_derive", version = "1.8.0" }
 secrecy = { version = "0.10", optional = true }
 serde = { version = "1.0", optional = true }

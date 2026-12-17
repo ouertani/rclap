@@ -1,4 +1,5 @@
 pub mod ast;
+pub mod duration;
 pub use ast::{EnumField, ExternalStruct, Field, GenericSpec, Spec, SubField};
 mod utils;
 use std::{collections::HashMap, path::PathBuf};
@@ -13,6 +14,12 @@ use serde::Deserialize;
 pub const PATH_BUF: &str = "std::path::PathBuf";
 /// `type = "url"` maps to the `url::Url` re-exported by the `rclap` facade crate.
 pub const URL: &str = "rclap::Url";
+/// `type = "duration"` (default `backend = "std"`).
+pub const DURATION: &str = "std::time::Duration";
+/// `type = "duration", backend = "chrono"`, via the `chrono` re-exported by `rclap`.
+pub const CHRONO_DURATION: &str = "rclap::chrono::TimeDelta";
+/// `type = "duration", backend = "jiff"`, via the `jiff` re-exported by `rclap`.
+pub const JIFF_DURATION: &str = "rclap::jiff::SignedDuration";
 #[derive(serde::Deserialize, Debug)]
 pub struct ConfigSpec {
     pub fields: Vec<Spec>,
@@ -128,7 +135,10 @@ fn table_to_field_spec(
             ),
         }
     });
-    let field_type = get_field_type(table, !subtype_fields.is_empty(), name);
+    let mut field_type = get_field_type(table, !subtype_fields.is_empty(), name);
+    if let Some(backend) = get_str(table, "backend", &id) {
+        field_type.type_name = apply_duration_backend(&field_type.type_name, &backend, &id);
+    }
     let optional = get_bool(table, "optional", &id).unwrap_or(false);
     let is_secret = get_bool(table, "secret", &id).unwrap_or(false);
     let case_sensitive = get_bool(table, "case_sensitive", &id).unwrap_or(true);
@@ -215,6 +225,27 @@ fn table_to_field_spec(
 }
 
 /// Inline enums: variants must map to distinct Rust identifiers and defaults must name a variant.
+/// Resolves `backend = "std" | "chrono" | "jiff"` on a `duration` / `[duration]` field.
+fn apply_duration_backend(type_name: &str, backend: &str, id: &str) -> String {
+    let target = match backend {
+        "std" => DURATION,
+        "chrono" => CHRONO_DURATION,
+        "jiff" => JIFF_DURATION,
+        other => panic!(
+            "Invalid `backend` in field `{id}`: expected one of std, chrono, jiff, found `\"{other}\"`"
+        ),
+    };
+    if type_name == DURATION {
+        target.to_string()
+    } else if type_name == format!("Vec<{DURATION}>") {
+        format!("Vec<{target}>")
+    } else {
+        panic!(
+            "Invalid `backend` in field `{id}`: `backend` only applies to `type = \"duration\"` or `type = \"[duration]\"`"
+        )
+    }
+}
+
 fn validate_enum_variants(e: &EnumField, id: &str) {
     if e.variants.is_empty() {
         return;
@@ -780,6 +811,49 @@ ext = { enum = "crate::Keyword", default = "r#type" }
             assert_eq!(field.type_name, expected, "input: {input}");
             assert!(field.is_vec, "input: {input}");
         }
+    }
+
+    #[test]
+    fn test_duration_backends() {
+        let config_spec = ConfigSpec::load_toml_config(
+            r#"
+plain = { type = "duration", default = "5s" }
+std = { type = "duration", backend = "std" }
+chrono = { type = "duration", backend = "chrono" }
+jiff = { type = "Duration", backend = "jiff" }
+list = { type = "[duration]", backend = "chrono", default = ["1s"] }
+"#,
+            "",
+        );
+        let types: Vec<&str> = config_spec
+            .fields
+            .iter()
+            .map(|f| f.field_type.as_str())
+            .collect();
+        assert_eq!(
+            types,
+            [
+                "std::time::Duration",
+                "std::time::Duration",
+                "rclap::chrono::TimeDelta",
+                "rclap::jiff::SignedDuration",
+                "Vec<rclap::chrono::TimeDelta>",
+            ]
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid `backend` in field `.d`: expected one of std, chrono, jiff, found `\"time\"`"
+    )]
+    fn test_duration_unknown_backend() {
+        ConfigSpec::load_toml_config(r#"d = { type = "duration", backend = "time" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid `backend` in field `.port`: `backend` only applies to")]
+    fn test_backend_on_non_duration() {
+        ConfigSpec::load_toml_config(r#"port = { type = "int", backend = "jiff" }"#, "");
     }
 
     #[test]

@@ -3,6 +3,8 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use rclap_core::{GenericSpec, PATH_BUF, Spec};
 
+use crate::duration;
+
 pub(crate) fn generate_iter_map_impl(
     struct_ident: &proc_macro2::Ident,
     fields: &[Spec],
@@ -24,12 +26,12 @@ pub(crate) fn generate_iter_map_impl(
                 }
                 // Vec fields: join with comma
                 GenericSpec::VecSpec(_) => {
-                    // `PathBuf` has no `Display`; go through `Path::display`.
-                    let item = if field.field_type == format!("Vec<{PATH_BUF}>") {
-                        quote! { v.display().to_string() }
-                    } else {
-                        quote! { v.to_string() }
-                    };
+                    let elem = field
+                        .field_type
+                        .strip_prefix("Vec<")
+                        .and_then(|t| t.strip_suffix('>'))
+                        .unwrap_or(&field.field_type);
+                    let item = value_to_string(elem, &quote! { v });
                     quote! {
                         map.insert(
                             #key.to_string(),
@@ -88,22 +90,21 @@ pub(crate) fn generate_iter_map_impl(
                 }
                 // Optional fields
                 _ if field.optional => {
+                    let item = value_to_string(&field.field_type, &quote! { v });
                     quote! {
                         map.insert(
                             #key.to_string(),
                             self.#field_name
                                 .as_ref()
-                                .map(|v| v.to_string())
+                                .map(|v| #item)
                                 .unwrap_or_default(),
                         );
                     }
                 }
-                _ if field.field_type == PATH_BUF => {
+                _ if field.field_type == PATH_BUF || duration::is_duration(&field.field_type) => {
+                    let item = value_to_string(&field.field_type, &quote! { &self.#field_name });
                     quote! {
-                        map.insert(
-                            #key.to_string(),
-                            self.#field_name.display().to_string(),
-                        );
+                        map.insert(#key.to_string(), #item);
                     }
                 }
                 // Secret fields: use expose_secret()
@@ -131,5 +132,18 @@ pub(crate) fn generate_iter_map_impl(
                 map
             }
         }
+    }
+}
+
+/// `String` form of one value of type `elem_type`; `value` is a reference to it.
+/// `PathBuf` has no `Display` (uses `Path::display`); durations use the `rclap` formatter so the
+/// output parses back (`1h30m`).
+fn value_to_string(elem_type: &str, value: &TokenStream) -> TokenStream {
+    if elem_type == PATH_BUF {
+        quote! { (#value).display().to_string() }
+    } else if let Some(format) = duration::format_expr(elem_type, value) {
+        format
+    } else {
+        quote! { (#value).to_string() }
     }
 }

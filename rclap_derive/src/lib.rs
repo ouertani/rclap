@@ -1,5 +1,6 @@
 mod config_attr;
 mod defaults;
+mod duration;
 mod enums;
 mod fields;
 mod iter_map;
