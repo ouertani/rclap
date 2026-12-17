@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.7.0...rclap_derive-v1.8.0) - 2026-12-17
+
+### Added
+
+- support type = "url" fields parsed into Url with compile-time-validated defaults ([#56](https://github.com/ouertani/rclap/pull/56))
+
 ## [1.7.0](https://github.com/ouertani/rclap/compare/rclap_derive-v1.6.1...rclap_derive-v1.7.0) - 2026-12-16
 
 ### Added
