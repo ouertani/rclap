@@ -1,0 +1,152 @@
+# cargo-make tasks: `cargo install cargo-make`, then e.g. `cargo make` (= `cargo make ci`).
+#
+#   cargo make ci      lint + build + tests (what CI checks)
+#   cargo make lint    every check, no changes: fmt, sort, taplo, typos, clippy
+#   cargo make fix     apply the auto-fixes: fmt, sort, taplo, typos
+#
+# Short aliases (also `cargo lf` / `cargo lc` / `cargo lt`, see .cargo/config.toml):
+#   lf  fix, then run every check     lc  every check (= lint)     lt  tests (default + secrecy)
+#
+# Missing tools (cargo-sort, taplo, typos) are installed on first use.
+
+[config]
+# Run each task once at the workspace root, not once per member crate.
+default_to_workspace = false
+skip_core_tasks = true
+
+[env]
+CARGO_TERM_COLOR = "always"
+
+# --- entry points -------------------------------------------------------------------------------
+
+[tasks.default]
+alias = "ci"
+
+[tasks.ci]
+description = "Everything CI checks: lints, build and tests (default and `secrecy`)."
+dependencies = ["lint", "check", "build", "build-secrecy", "tests"]
+
+[tasks.lint]
+description = "All checks that change nothing."
+dependencies = ["fmt-check", "sort-check", "taplo-check", "typos", "clippy", "clippy-secrecy"]
+
+[tasks.fix]
+description = "Apply formatter and spelling fixes."
+dependencies = ["fmt", "sort", "taplo", "typos-fix"]
+
+[tasks.tests]
+description = "Tests with default features and with `secrecy`."
+dependencies = ["test", "test-secrecy"]
+
+# --- short aliases ------------------------------------------------------------------------------
+
+[tasks.lf]
+description = "Fix everything that can be fixed, then run every check."
+dependencies = ["fix", "lint"]
+
+[tasks.lc]
+description = "Run every check (alias of `lint`)."
+alias = "lint"
+
+[tasks.lt]
+description = "Run the tests (alias of `tests`)."
+alias = "tests"
+
+# --- rustfmt ------------------------------------------------------------------------------------
+
+[tasks.fmt]
+description = "Format Rust code."
+command = "cargo"
+args = ["fmt", "--all"]
+
+[tasks.fmt-check]
+description = "Check Rust formatting."
+command = "cargo"
+args = ["fmt", "--all", "--check"]
+
+# --- cargo-sort: dependency tables in Cargo.toml ------------------------------------------------
+
+[tasks.sort]
+description = "Sort dependencies in every Cargo.toml."
+install_crate = { crate_name = "cargo-sort", binary = "cargo-sort", test_arg = "--version" }
+command = "cargo"
+args = ["sort", "--workspace", "--grouped"]
+
+[tasks.sort-check]
+description = "Check that Cargo.toml dependencies are sorted."
+install_crate = { crate_name = "cargo-sort", binary = "cargo-sort", test_arg = "--version" }
+command = "cargo"
+args = ["sort", "--workspace", "--grouped", "--check"]
+
+# --- taplo: TOML formatting (config in .taplo.toml) ---------------------------------------------
+
+[tasks.taplo]
+description = "Format TOML files."
+install_crate = { crate_name = "taplo-cli", binary = "taplo", test_arg = "--version" }
+command = "taplo"
+args = ["fmt"]
+
+[tasks.taplo-check]
+description = "Check TOML formatting."
+install_crate = { crate_name = "taplo-cli", binary = "taplo", test_arg = "--version" }
+command = "taplo"
+args = ["fmt", "--check"]
+
+# --- typos: spelling (config in _typos.toml) ----------------------------------------------------
+
+[tasks.typos]
+description = "Check spelling."
+install_crate = { crate_name = "typos-cli", binary = "typos", test_arg = "--version" }
+command = "typos"
+
+[tasks.typos-fix]
+description = "Fix unambiguous spelling mistakes."
+install_crate = { crate_name = "typos-cli", binary = "typos", test_arg = "--version" }
+command = "typos"
+args = ["--write-changes"]
+
+# --- clippy (warnings are errors, as in CI) -----------------------------------------------------
+
+[tasks.clippy]
+description = "Clippy on the whole workspace."
+command = "cargo"
+args = ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+
+[tasks.clippy-secrecy]
+description = "Clippy with the `secrecy` feature."
+command = "cargo"
+args = ["clippy", "--workspace", "--all-targets", "--features", "secrecy", "--", "-D", "warnings"]
+
+[tasks.clippy-features]
+description = "Clippy on `rclap` with each optional feature and with all of them."
+script_runner = "@shell"
+script = '''
+set -e
+cargo clippy -p rclap -p rclap_derive --no-default-features -- -D warnings
+for f in url chrono jiff serde secrecy url,chrono,jiff,serde,secrecy; do
+  echo "clippy -p rclap --features $f"
+  cargo clippy -p rclap --features "$f" -- -D warnings
+done
+'''
+
+# --- build & test -------------------------------------------------------------------------------
+
+[tasks.check]
+command = "cargo"
+args = ["check", "--all-targets"]
+
+[tasks.build]
+command = "cargo"
+args = ["build"]
+
+[tasks.build-secrecy]
+command = "cargo"
+args = ["build", "--features", "secrecy"]
+
+[tasks.test]
+command = "cargo"
+args = ["test"]
+
+[tasks.test-secrecy]
+command = "cargo"
+args = ["test", "--features", "secrecy"]
