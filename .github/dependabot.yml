@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # Rust dependencies of the whole workspace (root Cargo.toml / Cargo.lock).
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # One PR for all semver-compatible bumps; majors still get their own PR.
+      cargo-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Actions used in .github/workflows (checkout, rust-toolchain, rust-cache, release-plz, ...).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
