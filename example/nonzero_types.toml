@@ -1,0 +1,15 @@
+workers = { type = "nonzero_usize", default = "4", env = "WORKERS" }
+offset = { type = "nonzero_i32", default = "-1" }
+retries = { type = "nonzero_u8", optional = true }
+shards = { type = "[nonzero_u16]", default = [1, 2, 4] }
+# Above i64::MAX a TOML integer is impossible, so list elements may also be strings.
+ids = { type = "[nonzero_u64]", default = ["18446744073709551615", 7] }
+
+[redis]
+pool_size = { type = "nonzero_u32", default = "8", env = "REDIS_POOL_SIZE" }
+
+[lag_tracker]
+size = { type = "nonzero_usize", default = "1024" }
+
+[graphql]
+page_size = { type = "nonzero_u16", default = "100" }
