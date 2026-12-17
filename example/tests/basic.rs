@@ -306,6 +306,7 @@ fn test_url_types() {
         ]
     );
     assert_eq!(config.schema_registry.url.host_str(), Some("registry"));
+    assert!(config.no_mirrors.is_empty());
 
     // iter_map uses the normalized URL string.
     let map = config.iter_map();
@@ -337,4 +338,35 @@ fn test_url_types() {
     let config = MyConfig::try_parse_from(["app"]);
     unsafe { std::env::remove_var("OTLP_ENDPOINT") };
     assert!(config.is_err());
+}
+
+#[test]
+#[serial]
+fn test_vec_defaults() {
+    use clap::Parser;
+    #[config("vec_defaults.toml")]
+    struct MyConfig;
+
+    // Empty array defaults compile and yield empty vecs.
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    assert!(config.no_strings.is_empty());
+    assert!(config.no_ints.is_empty());
+    assert!(config.no_paths.is_empty());
+    assert_eq!(
+        config.paths,
+        vec![PathBuf::from("/tmp"), PathBuf::from("a/b")]
+    );
+
+    let map = config.iter_map();
+    assert_eq!(map["no_strings"], "");
+    assert_eq!(map["no_paths"], "");
+    assert_eq!(map["paths"], "/tmp,a/b");
+
+    unsafe { std::env::set_var("PATHS", "x,y/z") };
+    let config = MyConfig::try_parse_from(["app"]);
+    unsafe { std::env::remove_var("PATHS") };
+    assert_eq!(
+        config.unwrap().paths,
+        vec![PathBuf::from("x"), PathBuf::from("y/z")]
+    );
 }

@@ -1,7 +1,7 @@
 mod config_attr;
 use proc_macro2::{Literal, TokenStream};
 use quote::quote;
-use rclap_core::{ConfigSpec, Spec, URL, GenericSpec, PATH_BUF, EnumField};
+use rclap_core::{ConfigSpec, EnumField, GenericSpec, PATH_BUF, Spec, URL};
 use syn::parse_macro_input;
 
 use crate::config_attr::ConfigAttr;
@@ -133,9 +133,11 @@ fn generate_single_struct(
                 GenericSpec::VecSpec(f) => {
                     if let Some(default) = &f.default {
                         let default = default.as_array().unwrap();
-                        if field.field_type == "Vec<String>"
-                            || field.field_type == format!("Vec<{PATH_BUF}>")
-                        {
+                        if default.is_empty() {
+                            // `default_values = []` (or `default_values_t = []`) leaves the
+                            // element type uninferable, so give clap a typed empty iterator.
+                            arg_params.push(quote! { default_values = std::iter::empty::<&str>() });
+                        } else if field.field_type == "Vec<String>" {
                             let default_strings: Vec<String> = default
                                 .iter()
                                 .map(|v| v.as_str().unwrap().to_string())
@@ -249,6 +251,16 @@ fn generate_single_struct(
                                     });
                                     check_url_default(v, &field.id);
                                     v
+                                })
+                                .collect();
+                            arg_params.push(quote! { default_values = [#(#defaults),*] });
+                        } else if field.field_type == format!("Vec<{PATH_BUF}>") {
+                            let defaults: Vec<&str> = default
+                                .iter()
+                                .map(|v| {
+                                    v.as_str().unwrap_or_else(|| {
+                                        panic!("Invalid path default for `{}`", field.id)
+                                    })
                                 })
                                 .collect();
                             arg_params.push(quote! { default_values = [#(#defaults),*] });
@@ -522,12 +534,18 @@ fn generate_iter_map_impl(struct_ident: &proc_macro2::Ident, fields: &[Spec]) ->
                 }
                 // Vec fields: join with comma
                 GenericSpec::VecSpec(_) => {
+                    // `PathBuf` has no `Display`; go through `Path::display`.
+                    let item = if field.field_type == format!("Vec<{PATH_BUF}>") {
+                        quote! { v.display().to_string() }
+                    } else {
+                        quote! { v.to_string() }
+                    };
                     quote! {
                         map.insert(
                             #key.to_string(),
                             self.#field_name
                                 .iter()
-                                .map(|v| v.to_string())
+                                .map(|v| #item)
                                 .collect::<Vec<_>>()
                                 .join(","),
                         );

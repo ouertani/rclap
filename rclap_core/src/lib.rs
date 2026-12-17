@@ -100,8 +100,8 @@ fn table_to_field_spec(
         } else if FIELD_KEYS.contains(&key.as_str()) {
             settings.insert(key.clone(), value.clone());
         } else {
-            let hint = suggest_field_key(key)
-                .map_or_default(|known| format!(" Did you mean `{known}`?"));
+            let hint =
+                suggest_field_key(key).map_or_default(|known| format!(" Did you mean `{known}`?"));
             panic!(
                 "Unknown key `{key}` in field `{id}`.{hint} Valid keys: {}",
                 FIELD_KEYS.join(", ")
@@ -273,9 +273,7 @@ fn get_str_array(table: &toml::value::Table, key: &str, id: &str) -> Option<Vec<
     table.get(key).map(|v| match v {
         toml::Value::Array(items) => items
             .iter()
-            .map(|item| {
-                item.as_str().map_or_else(|| invalid(item), String::from)
-            })
+            .map(|item| item.as_str().map_or_else(|| invalid(item), String::from))
             .collect(),
         other => invalid(other),
     })
