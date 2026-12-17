@@ -12,13 +12,16 @@ pub(crate) fn scalar_default(field: &Spec, f: &Field) -> Option<TokenStream> {
         check_url_default(default, &field.id);
     }
     duration::check_default(field, default);
-    nonzero::check_default(field, default);
+    if nonzero::is_nonzero(&field.field_type) {
+        nonzero::check_default(field, default);
+        let expr = nonzero::default_expr(field, default);
+        return Some(quote! { default_value = #expr });
+    }
     // These are parsed from the string at runtime (`FromStr` or the field's value parser).
     let tokens = if field.field_type == "String"
         || field.field_type == PATH_BUF
         || field.field_type == URL
         || duration::is_duration(&field.field_type)
-        || nonzero::is_nonzero(&field.field_type)
         || field.optional
         || field.secret
     {
@@ -106,7 +109,7 @@ pub(crate) fn vec_default(field: &Spec, f: &VecField) -> Option<TokenStream> {
         // No `NonZero*` literal exists, so pass the checked integers to clap as strings.
         // Elements may be TOML integers or strings: TOML integers stop at i64::MAX, so larger
         // `nonzero_u64`/`usize` values can only be written as strings (`["18446744073709551615"]`).
-        let defaults: Vec<String> = default
+        let defaults: Vec<TokenStream> = default
             .iter()
             .map(|v| {
                 let v = if let Some(i) = v.as_integer() {
@@ -118,7 +121,7 @@ pub(crate) fn vec_default(field: &Spec, f: &VecField) -> Option<TokenStream> {
                     v.to_string()
                 };
                 nonzero::check_default(field, &v);
-                v
+                nonzero::default_expr(field, &v)
             })
             .collect();
         quote! { default_values = [#(#defaults),*] }

@@ -316,6 +316,8 @@ shards    = { type = "[nonzero_u16]", default = [1, 2, 4] }
 ```
 
 - `0` (or an out-of-range value) from the command line or the environment fails at startup. A zero, out-of-range or non-integer `default` fails the build.
+- `nonzero_usize`/`nonzero_isize` defaults are checked against the pointer width of the target being built (e.g. `"4294967296"` fails a 32-bit build), so cross-compiling is covered.
+- List defaults may mix integers and strings; use strings above `i64::MAX`, the largest TOML integer (`default = ["18446744073709551615"]`).
 - Read the plain integer with `.get()` (`config.pool_size.get()` is a `u32`). `iter_map()` shows the number.
 - `secret = true` is not supported on non-zero fields.
 
