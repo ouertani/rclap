@@ -104,12 +104,19 @@ pub(crate) fn vec_default(field: &Spec, f: &VecField) -> Option<TokenStream> {
         quote! { default_values = [#(#defaults),*] }
     } else if nonzero::is_nonzero(field_type) {
         // No `NonZero*` literal exists, so pass the checked integers to clap as strings.
+        // Elements may be TOML integers or strings: TOML integers stop at i64::MAX, so larger
+        // `nonzero_u64`/`usize` values can only be written as strings (`["18446744073709551615"]`).
         let defaults: Vec<String> = default
             .iter()
             .map(|v| {
-                let v = v
-                    .as_integer()
-                    .map_or_else(|| v.to_string(), |i| i.to_string());
+                let v = if let Some(i) = v.as_integer() {
+                    i.to_string()
+                } else if let Some(s) = v.as_str() {
+                    s.to_string()
+                } else {
+                    // Floats, bools, ...: keep the TOML spelling so the error names it.
+                    v.to_string()
+                };
                 nonzero::check_default(field, &v);
                 v
             })

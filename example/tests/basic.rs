@@ -360,6 +360,7 @@ fn test_vec_defaults() {
     let map = config.iter_map();
     assert_eq!(map["no_strings"], "");
     assert_eq!(map["no_paths"], "");
+    assert_eq!(map["maybe_names"], "");
     assert_eq!(map["paths"], "/tmp,a/b");
 
     unsafe { std::env::set_var("PATHS", "x,y/z") };
@@ -408,6 +409,23 @@ fn test_duration_types() {
     assert_eq!(map["idle"], "");
     assert_eq!(map["backoff"], "100ms,1s,10s");
     assert_eq!(map["windows"], "");
+    assert_eq!(config.retry_delays, None);
+    assert_eq!(map["retry_delays"], "");
+    let config = MyConfig::try_parse_from([
+        "app",
+        "--myconfig.retry_delays",
+        "1s",
+        "--myconfig.retry_delays",
+        "5s",
+    ])
+    .unwrap();
+    assert_eq!(
+        config.retry_delays,
+        Some(vec![Duration::from_secs(1), Duration::from_secs(5)])
+    );
+    assert_eq!(config.iter_map()["retry_delays"], "1s,5s");
+    let config = MyConfig::try_parse_from(["app"]).unwrap();
+    let map = config.iter_map();
     assert_eq!(map["http.read_timeout"], "30s");
 
     // CLI and env values go through the same parser.
@@ -444,6 +462,23 @@ fn test_duration_types() {
 }
 
 #[test]
+fn test_duration_types_serde() {
+    // Every duration backend (and url) must implement the serde derives when rclap's `serde`
+    // feature is on, so a config containing them can derive Serialize/Deserialize.
+    fn assert_serde<T: serde::Serialize + for<'de> serde::Deserialize<'de>>() {}
+    #[config(
+        path = "duration_types.toml",
+        derives = [serde::Serialize, serde::Deserialize]
+    )]
+    struct MyConfig;
+    #[config(path = "url_types.toml", derives = [serde::Serialize, serde::Deserialize])]
+    struct UrlConfig;
+
+    assert_serde::<MyConfig>();
+    assert_serde::<UrlConfig>();
+}
+
+#[test]
 #[serial]
 fn test_nonzero_types() {
     use clap::Parser;
@@ -460,6 +495,10 @@ fn test_nonzero_types() {
         [1, 2, 4].map(|n| NonZeroU16::new(n).unwrap()).to_vec()
     );
     assert_eq!(config.redis.pool_size, NonZeroU32::new(8).unwrap());
+    assert_eq!(
+        config.ids.iter().map(|n| n.get()).collect::<Vec<_>>(),
+        [u64::MAX, 7]
+    );
     assert_eq!(config.lag_tracker.size, NonZeroUsize::new(1024).unwrap());
     assert_eq!(config.graphql.page_size, NonZeroU16::new(100).unwrap());
     // The value is still easy to use as a plain integer.

@@ -1,4 +1,5 @@
 no_strings = { type = "[string]", default = [] }
 no_ints = { type = "[i32]", default = [] }
 no_paths = { type = "[path]", default = [] }
+maybe_names = { type = "[string]", optional = true }
 paths = { type = "[path]", default = ["/tmp", "a/b"], env = "PATHS" }

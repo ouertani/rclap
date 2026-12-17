@@ -160,7 +160,16 @@ fn table_to_field_spec(
     let optional = get_bool(table, "optional", &id).unwrap_or(false);
     let is_secret = get_bool(table, "secret", &id).unwrap_or(false);
     let case_sensitive = get_bool(table, "case_sensitive", &id).unwrap_or(true);
+    // Only single-value fields can be wrapped in `Secret`; anywhere else the setting would be
+    // dropped and the value shown in clear (Debug, iter_map), so refuse it.
+    let reject_secret = |kind: &str| {
+        assert!(
+            !is_secret,
+            "Invalid `secret` in field `{id}`: `secret = true` is not supported on {kind}"
+        );
+    };
     if field_type.is_vec {
+        reject_secret("array fields");
         let default = table.get("default").cloned();
         if let Some(other) = default.as_ref().filter(|v| !v.is_array()) {
             panic!(
@@ -196,10 +205,12 @@ fn table_to_field_spec(
             is_secret,
         })
     } else if !subtype_fields.is_empty() {
+        reject_secret("sections");
         GenericSpec::SubtypeSpec(SubField(subtype_fields.clone()))
     } else {
         match enum_name {
             Some(enum_name) => {
+                reject_secret("enum fields");
                 let (enum_name, is_vec) = match parse_vec_enum(&enum_name) {
                     Some(inner) => (inner.to_string(), true),
                     None => (enum_name, false),
@@ -232,10 +243,13 @@ fn table_to_field_spec(
                 validate_enum_variants(&enum_field, &id);
                 GenericSpec::EnumSpec(enum_field)
             }
-            None => GenericSpec::ExternalSpec(ExternalStruct {
-                long_arg,
-                short_arg,
-            }),
+            None => {
+                reject_secret("external struct fields");
+                GenericSpec::ExternalSpec(ExternalStruct {
+                    long_arg,
+                    short_arg,
+                })
+            }
         }
     };
 
@@ -877,6 +891,40 @@ list = { type = "[duration]", backend = "chrono", default = ["1s"] }
     #[should_panic(expected = "Invalid `backend` in field `.port`: `backend` only applies to")]
     fn test_backend_on_non_duration() {
         ConfigSpec::load_toml_config(r#"port = { type = "int", backend = "jiff" }"#, "");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid `secret` in field `.v`: `secret = true` is not supported on array fields"
+    )]
+    fn test_secret_array_rejected() {
+        ConfigSpec::load_toml_config(r#"v = { type = "[string]", secret = true }"#, "");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid `secret` in field `.v`: `secret = true` is not supported on array fields"
+    )]
+    fn test_secret_nonzero_array_rejected() {
+        ConfigSpec::load_toml_config(
+            r#"v = { type = "[nonzero_u16]", default = [1], secret = true }"#,
+            "",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "`secret = true` is not supported on enum fields")]
+    fn test_secret_enum_rejected() {
+        ConfigSpec::load_toml_config(
+            r#"v = { enum = "Mode", variants = ["a"], secret = true }"#,
+            "",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "`secret = true` is not supported on sections")]
+    fn test_secret_section_rejected() {
+        ConfigSpec::load_toml_config("[db]\nsecret = true\nhost = { default = \"h\" }", "");
     }
 
     #[test]
