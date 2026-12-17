@@ -1,0 +1,9 @@
+# TOML formatting (`cargo make taplo` / `cargo make taplo-check`).
+include = ["**/*.toml"]
+exclude = ["target/**"]
+
+[formatting]
+# Field definitions are one-line inline tables (`port = { type = "int", default = ["1", "2"] }`);
+# don't explode their arrays across lines.
+array_auto_expand = false
+column_width = 120

@@ -28,4 +28,3 @@ url = { version = "2.5", optional = true }
 
 [lints]
 workspace = true
-
